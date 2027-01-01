@@ -1,24 +1,49 @@
-﻿using Microsoft.Extensions.Logging;
+﻿
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using StudentGradeManagement.Data;
 
 namespace StudentGradeManagement
 {
     public static class MauiProgram
     {
-        public static MauiApp CreateMauiApp()
+        public static MauiApp  CreateMauiApp()
         {
             var builder = MauiApp.CreateBuilder();
+
+            // Configure MAUI application
             builder
                 .UseMauiApp<App>()
                 .ConfigureFonts(fonts =>
                 {
-                    fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
+                    fonts.AddFont(
+                        "OpenSans-Regular.ttf",
+                        "OpenSansRegular"
+                    );
                 });
 
+            // Configure SQLite database location
+            string databasePath = Path.Combine(
+                FileSystem.AppDataDirectory,
+                "studentgrades.db"
+            );
+
+            // Register Entity Framework Core with SQLite
+            builder.Services.AddDbContext<ApplicationDbContext>(
+                options =>
+                {
+                    options.UseSqlite(
+                        $"Data Source={databasePath}"
+                    );
+                }
+            );
+
+            // Register Blazor WebView
             builder.Services.AddMauiBlazorWebView();
 
 #if DEBUG
-    		builder.Services.AddBlazorWebViewDeveloperTools();
-    		builder.Logging.AddDebug();
+            builder.Services.AddBlazorWebViewDeveloperTools();
+            builder.Logging.AddDebug();
 #endif
 
             return builder.Build();
