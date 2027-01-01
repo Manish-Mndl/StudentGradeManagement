@@ -1,0 +1,558 @@
+﻿@page "/enrollments"
+
+@using StudentGradeManagement.Models
+@using StudentGradeManagement.Services
+@using Microsoft.AspNetCore.Components.Forms
+
+@inject EnrollmentService EnrollmentService
+
+<PageTitle>Enrolment Management</PageTitle>
+
+<div class="container-fluid py-4">
+
+    <div class="mb-4">
+        <h2>Enrolment Management</h2>
+        <p class="text-muted mb-0">
+            Enrol students into subjects offered in academic semesters.
+        </p>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(message))
+    {
+        <div class="alert alert-success">@message</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-danger">@errorMessage</div>
+    }
+
+    <!-- Enrolment form -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header">
+            <h5 class="mb-0">
+                @(isEditing ? "Update Enrolment" : "Create New Enrolment")
+            </h5>
+        </div>
+
+        <div class="card-body">
+
+            @if (students.Count == 0)
+            {
+                <div class="alert alert-warning">
+                    No active students found. Please add or activate a student first.
+                </div>
+            }
+            else if (offerings.Count == 0)
+            {
+                <div class="alert alert-warning">
+                    No subject offerings found. Create a subject offering first.
+                </div>
+            }
+            else
+            {
+                <EditForm Model="enrollmentModel"
+                          OnValidSubmit="SaveEnrollmentAsync">
+
+                    <DataAnnotationsValidator />
+                    <ValidationSummary class="text-danger" />
+
+                    <div class="row">
+
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Select Student</label>
+
+                            <InputSelect class="form-select"
+                                         @bind-Value="enrollmentModel.StudentId"
+                                         disabled="@isEditing">
+
+                                <option value="0">-- Select Student --</option>
+
+                                @foreach (var student in students)
+                                {
+                                    <option value="@student.StudentId">
+                                        @student.StudentNumber - @student.FullName
+                                    </option>
+                                }
+
+                            </InputSelect>
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Select Subject Offering</label>
+
+                            <InputSelect class="form-select"
+                                         @bind-Value="enrollmentModel.OfferingId"
+                                         disabled="@isEditing">
+
+                                <option value="0">-- Select Subject Offering --</option>
+
+                                @foreach (var offering in offerings)
+                                {
+                                    <option value="@offering.OfferingId">
+                                        @offering.Subject?.SubjectCode -
+                                        @offering.Subject?.SubjectName
+                                        (@offering.Semester?.SemesterName
+                                        @offering.Semester?.AcademicYear)
+                                    </option>
+                                }
+
+                            </InputSelect>
+                        </div>
+
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Enrolment Date</label>
+
+                            <InputDate class="form-control"
+                                       @bind-Value="enrollmentModel.EnrollmentDate" />
+                        </div>
+
+                        @if (isEditing)
+                        {
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label">Enrolment Status</label>
+
+                                <InputSelect class="form-select"
+                                             @bind-Value="enrollmentModel.Status">
+
+                                    <option value="Active">Active</option>
+                                    <option value="Inactive">Inactive</option>
+                                    <option value="Completed">Completed</option>
+
+                                </InputSelect>
+                            </div>
+                        }
+
+                    </div>
+
+                    <div class="d-flex gap-2">
+
+                        <button type="submit"
+                                class="btn btn-primary"
+                                disabled="@isSaving">
+
+                            @(isSaving
+                                ? "Saving..."
+                                : isEditing
+                                    ? "Update Enrolment"
+                                    : "Enrol Student")
+
+                        </button>
+
+                        @if (isEditing)
+                        {
+                            <button type="button"
+                                    class="btn btn-secondary"
+                                    @onclick="CancelEdit">
+                                Cancel
+                            </button>
+                        }
+
+                    </div>
+
+                </EditForm>
+            }
+
+        </div>
+    </div>
+
+    <!-- Enrolment records -->
+    <div class="card shadow-sm">
+
+        <div class="card-header">
+            <div class="row align-items-center">
+
+                <div class="col-md-6">
+                    <h5 class="mb-0">Enrolment Records</h5>
+                </div>
+
+                <div class="col-md-6 mt-2 mt-md-0">
+                    <input class="form-control"
+                           placeholder="Search student, subject, semester or status..."
+                           @bind="searchTerm"
+                           @bind:event="oninput"
+                           @bind:after="SearchAsync" />
+                </div>
+
+            </div>
+        </div>
+
+        <div class="card-body">
+
+            @if (isLoading)
+            {
+                <p class="text-center text-muted">
+                    Loading enrolment records...
+                </p>
+            }
+            else if (enrollments.Count == 0)
+            {
+                <p class="text-center text-muted py-4">
+                    No enrolment records found.
+                </p>
+            }
+            else
+            {
+                <div class="table-responsive">
+
+                    <table class="table table-striped table-hover align-middle">
+
+                        <thead class="table-light">
+                            <tr>
+                                <th>Student Number</th>
+                                <th>Student Name</th>
+                                <th>Subject</th>
+                                <th>Semester</th>
+                                <th>Enrolment Date</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            @foreach (var enrollment in enrollments)
+                            {
+                                <tr @key="enrollment.EnrollmentId">
+
+                                    <td>
+                                        <strong>
+                                            @enrollment.Student?.StudentNumber
+                                        </strong>
+                                    </td>
+
+                                    <td>@enrollment.Student?.FullName</td>
+
+                                    <td>
+                                        @enrollment.SubjectOffering?.Subject?.SubjectCode
+                                        -
+                                        @enrollment.SubjectOffering?.Subject?.SubjectName
+                                    </td>
+
+                                    <td>
+                                        @enrollment.SubjectOffering?.Semester?.SemesterName
+                                        (@enrollment.SubjectOffering?.Semester?.AcademicYear)
+                                    </td>
+
+                                    <td>
+                                        @enrollment.EnrollmentDate.ToString("dd MMM yyyy")
+                                    </td>
+
+                                    <td>
+                                        @if (enrollment.Status == "Active")
+                                        {
+                                            <span class="badge bg-success">Active</span>
+                                        }
+                                        else if (enrollment.Status == "Completed")
+                                        {
+                                            <span class="badge bg-primary">Completed</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary">Inactive</span>
+                                        }
+                                    </td>
+
+                                    <td>
+                                        <div class="d-flex gap-2">
+
+                                            <button class="btn btn-sm btn-warning"
+                                                    @onclick="() => StartEdit(enrollment)">
+                                                Edit
+                                            </button>
+
+                                            <button class="btn btn-sm btn-danger"
+                                                    @onclick="() => AskDelete(enrollment)">
+                                                Delete
+                                            </button>
+
+                                        </div>
+                                    </td>
+
+                                </tr>
+                            }
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+                <p class="text-muted mb-0">
+                    Total enrolments: @enrollments.Count
+                </p>
+            }
+
+        </div>
+    </div>
+
+    <!-- Delete confirmation -->
+    @if (enrollmentToDelete != null)
+    {
+        <div class="card border-danger mt-3">
+            <div class="card-body">
+
+                <h5 class="text-danger">Confirm Enrolment Deletion</h5>
+
+                <p>
+                    Are you sure you want to delete the enrolment for
+                    <strong>@enrollmentToDelete.Student?.FullName</strong>
+                    in
+                    <strong>
+                        @enrollmentToDelete.SubjectOffering?.Subject?.SubjectName
+                    </strong>?
+                </p>
+
+                <p class="text-muted">
+                    Records with recorded marks cannot be deleted.
+                </p>
+
+                <button class="btn btn-danger me-2"
+                        @onclick="DeleteEnrollmentAsync"
+                        disabled="@isSaving">
+                    Confirm Delete
+                </button>
+
+                <button class="btn btn-secondary"
+                        @onclick="CancelDelete">
+                    Cancel
+                </button>
+
+            </div>
+        </div>
+    }
+
+</div>
+
+@code {
+    // Records and dropdown data.
+    private List<Enrollment> enrollments = new();
+    private List<Student> students = new();
+    private List<SubjectOffering> offerings = new();
+
+    // Form and selected deletion record.
+    private Enrollment enrollmentModel = new();
+    private Enrollment? enrollmentToDelete;
+
+    // UI state and feedback.
+    private string searchTerm = string.Empty;
+    private string message = string.Empty;
+    private string errorMessage = string.Empty;
+
+    private bool isLoading = true;
+    private bool isSaving;
+    private bool isEditing;
+
+    // Load all required data when the page opens.
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadPageDataAsync();
+    }
+
+    private async Task LoadPageDataAsync()
+    {
+        isLoading = true;
+        errorMessage = string.Empty;
+
+        try
+        {
+            students = await EnrollmentService.GetActiveStudentsAsync();
+            offerings = await EnrollmentService.GetOfferingsAsync();
+            enrollments = await EnrollmentService.GetEnrollmentsAsync();
+        }
+        catch (Exception)
+        {
+            errorMessage = "Unable to load enrolment management data.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    // Add a new enrolment or update an existing record.
+    private async Task SaveEnrollmentAsync()
+    {
+        if (isSaving)
+        {
+            return;
+        }
+
+        isSaving = true;
+        ClearFeedback();
+
+        try
+        {
+            if (enrollmentModel.StudentId <= 0 && !isEditing)
+            {
+                errorMessage = "Please select a student.";
+                return;
+            }
+
+            if (enrollmentModel.OfferingId <= 0 && !isEditing)
+            {
+                errorMessage = "Please select a subject offering.";
+                return;
+            }
+
+            if (isEditing)
+            {
+                var result = await EnrollmentService.UpdateEnrollmentAsync(
+                    enrollmentModel.EnrollmentId,
+                    enrollmentModel.EnrollmentDate,
+                    enrollmentModel.Status);
+
+                if (!result.Success)
+                {
+                    errorMessage = result.Error;
+                    return;
+                }
+
+                message = "Enrolment updated successfully.";
+            }
+            else
+            {
+                var result = await EnrollmentService.AddEnrollmentAsync(
+                    enrollmentModel);
+
+                if (!result.Success)
+                {
+                    errorMessage = result.Error;
+                    return;
+                }
+
+                message = "Student enrolled successfully.";
+            }
+
+            ResetForm();
+            await RefreshEnrollmentsAsync();
+        }
+        catch (Exception)
+        {
+            errorMessage = "An error occurred while saving the enrolment.";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    // Load a selected record into the edit form.
+    private void StartEdit(Enrollment enrollment)
+    {
+        ClearFeedback();
+
+        enrollmentToDelete = null;
+
+        enrollmentModel = new Enrollment
+        {
+            EnrollmentId = enrollment.EnrollmentId,
+            StudentId = enrollment.StudentId,
+            OfferingId = enrollment.OfferingId,
+            EnrollmentDate = enrollment.EnrollmentDate,
+            Status = enrollment.Status
+        };
+
+        isEditing = true;
+    }
+
+    // Cancel editing and return to the new enrolment form.
+    private void CancelEdit()
+    {
+        ResetForm();
+        ClearFeedback();
+    }
+
+    // Restore the default form values.
+    private void ResetForm()
+    {
+        enrollmentModel = new Enrollment
+        {
+            EnrollmentDate = DateTime.Today,
+            Status = "Active"
+        };
+
+        isEditing = false;
+    }
+
+    // Search enrolment records.
+    private async Task SearchAsync()
+    {
+        try
+        {
+            errorMessage = string.Empty;
+
+            enrollments = await EnrollmentService
+                .SearchEnrollmentsAsync(searchTerm);
+        }
+        catch (Exception)
+        {
+            errorMessage = "Unable to search enrolment records.";
+        }
+    }
+
+    // Refresh the table while retaining the current search.
+    private async Task RefreshEnrollmentsAsync()
+    {
+        enrollments = string.IsNullOrWhiteSpace(searchTerm)
+            ? await EnrollmentService.GetEnrollmentsAsync()
+            : await EnrollmentService.SearchEnrollmentsAsync(searchTerm);
+    }
+
+    // Ask the user to confirm before deleting.
+    private void AskDelete(Enrollment enrollment)
+    {
+        ClearFeedback();
+
+        enrollmentToDelete = enrollment;
+    }
+
+    // Delete the selected enrolment.
+    private async Task DeleteEnrollmentAsync()
+    {
+        if (enrollmentToDelete == null || isSaving)
+        {
+            return;
+        }
+
+        isSaving = true;
+        ClearFeedback();
+
+        try
+        {
+            var result = await EnrollmentService.DeleteEnrollmentAsync(
+                enrollmentToDelete.EnrollmentId);
+
+            if (!result.Success)
+            {
+                errorMessage = result.Error;
+                return;
+            }
+
+            message = "Enrolment deleted successfully.";
+
+            enrollmentToDelete = null;
+
+            await RefreshEnrollmentsAsync();
+        }
+        catch (Exception)
+        {
+            errorMessage = "An error occurred while deleting the enrolment.";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private void CancelDelete()
+    {
+        enrollmentToDelete = null;
+    }
+
+    private void ClearFeedback()
+    {
+        message = string.Empty;
+        errorMessage = string.Empty;
+    }
+}
