@@ -1,0 +1,297 @@
+﻿@page "/grade-results"
+@using StudentGradeManagement.Models
+@using StudentGradeManagement.Services
+@inject GradeCalculationService GradeService
+
+<PageTitle>Grade Results</PageTitle>
+
+<div class="container mt-4">
+
+    <h3>Student Grade Results</h3>
+
+    <p class="text-muted">
+        View calculated subject grades, semester GPA and cumulative GPA.
+    </p>
+
+    @if (!string.IsNullOrWhiteSpace(message))
+    {
+        <div class="alert alert-info">
+            @message
+        </div>
+    }
+
+    <!-- Student and Semester Selection -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <strong>Select Student and Semester</strong>
+        </div>
+
+        <div class="card-body">
+            <div class="row">
+
+                <div class="col-md-5 mb-3">
+                    <label class="form-label">Student</label>
+
+                    <select class="form-select" @bind="selectedStudentId">
+                        <option value="0">Select Student</option>
+
+                        @foreach (var student in students)
+                        {
+                            <option value="@student.StudentId">
+                                @student.StudentNumber - @student.FullName
+                            </option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-5 mb-3">
+                    <label class="form-label">Semester</label>
+
+                    <select class="form-select" @bind="selectedSemesterId">
+                        <option value="">All Semesters</option>
+
+                        @foreach (var semester in semesters)
+                        {
+                            <option value="@semester.SemesterId">
+                                @semester.SemesterName - @semester.AcademicYear
+                            </option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-2 mb-3 d-flex align-items-end">
+                    <button class="btn btn-primary w-100"
+                            @onclick="LoadResults">
+                        View Results
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Grade Summary -->
+    @if (hasSearched && gpaResult != null)
+    {
+        <div class="row mb-4">
+
+            <!-- Semester GPA -->
+            <div class="col-md-4 mb-3">
+                <div class="card text-center h-100">
+                    <div class="card-body">
+
+                        <h6 class="text-muted">Semester GPA</h6>
+
+                        <h2 class="text-primary">
+                            @gpaResult.GPA.ToString("0.00")
+                        </h2>
+
+                        <small>@gpaResult.SemesterName</small>
+
+                    </div>
+                </div>
+            </div>
+
+            <!-- Overall CGPA -->
+            <div class="col-md-4 mb-3">
+                <div class="card text-center h-100">
+                    <div class="card-body">
+
+                        <h6 class="text-muted">Overall CGPA</h6>
+
+                        <h2 class="text-success">
+                            @gpaResult.CGPA.ToString("0.00")
+                        </h2>
+
+                        <small>All completed semesters</small>
+
+                    </div>
+                </div>
+            </div>
+
+            <!-- Completed Subjects -->
+            <div class="col-md-4 mb-3">
+                <div class="card text-center h-100">
+                    <div class="card-body">
+
+                        <h6 class="text-muted">Completed Subjects</h6>
+
+                        <h2>@gpaResult.CompletedSubjects</h2>
+
+                        <small>
+                            Credits completed overall:
+                            @gpaResult.TotalCredits
+                        </small>
+
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Subject Results Table -->
+        <div class="card mb-4">
+
+            <div class="card-header">
+                <strong>Subject-wise Results</strong>
+            </div>
+
+            <div class="card-body">
+
+                @if (displayedResults.Count == 0)
+                {
+                    <div class="alert alert-warning">
+                        No enrolments or results found for this selection.
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+
+                        <table class="table table-bordered table-striped">
+
+                            <thead>
+                                <tr>
+                                    <th>Subject Code</th>
+                                    <th>Subject Name</th>
+                                    <th>Semester</th>
+                                    <th>Credits</th>
+                                    <th>Percentage</th>
+                                    <th>Grade</th>
+                                    <th>Grade Point</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+
+                                @foreach (var result in displayedResults)
+                                {
+                                    <tr>
+
+                                        <td>@result.SubjectCode</td>
+
+                                        <td>@result.SubjectName</td>
+
+                                        <td>
+                                            @result.SemesterName
+                                            (@result.AcademicYear)
+                                        </td>
+
+                                        <td>@result.CreditValue</td>
+
+                                        <td>
+                                            @(result.IsComplete
+                                                ? $"{result.FinalPercentage:0.00}%"
+                                                : "Pending")
+                                        </td>
+
+                                        <td>@result.Grade</td>
+
+                                        <td>
+                                            @(result.IsComplete
+                                                ? result.GradePoint.ToString("0.00")
+                                                : "-")
+                                        </td>
+
+                                        <td>
+                                            @if (result.IsComplete)
+                                            {
+                                                <span class="badge bg-success">
+                                                    Completed
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-warning text-dark">
+                                                    Pending
+                                                </span>
+                                            }
+                                        </td>
+
+                                    </tr>
+                                }
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+                }
+
+            </div>
+        </div>
+    }
+
+</div>
+
+@code {
+
+    private List<Student> students = new();
+
+    private List<Semester> semesters = new();
+
+    private List<SubjectResult> allResults = new();
+
+    private List<SubjectResult> displayedResults = new();
+
+    private int selectedStudentId;
+
+    private int? selectedSemesterId;
+
+    private GpaResult? gpaResult;
+
+    private bool hasSearched;
+
+    private string message = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        students = await GradeService.GetStudentsAsync();
+
+        semesters = await GradeService.GetSemestersAsync();
+    }
+
+    private async Task LoadResults()
+    {
+        message = string.Empty;
+
+        hasSearched = false;
+
+        gpaResult = null;
+
+        displayedResults.Clear();
+
+        if (selectedStudentId <= 0)
+        {
+            message = "Please select a student first.";
+            return;
+        }
+
+        allResults = await GradeService.GetStudentResultsAsync(
+            selectedStudentId);
+
+        if (selectedSemesterId.HasValue)
+        {
+            var selectedSemester = semesters.FirstOrDefault(s =>
+                s.SemesterId == selectedSemesterId.Value);
+
+            displayedResults = selectedSemester == null
+                ? new List<SubjectResult>()
+                : allResults.Where(r =>
+                    r.SemesterName == selectedSemester.SemesterName &&
+                    r.AcademicYear == selectedSemester.AcademicYear)
+                    .ToList();
+        }
+        else
+        {
+            displayedResults = allResults;
+        }
+
+        gpaResult = await GradeService.GetGpaAsync(
+            selectedStudentId,
+            selectedSemesterId);
+
+        hasSearched = true;
+    }
+}

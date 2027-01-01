@@ -1,0 +1,344 @@
+﻿@page "/student-performance"
+@using StudentGradeManagement.Models
+@using StudentGradeManagement.Services
+@inject GradeCalculationService GradeService
+
+<PageTitle>Student Performance Analysis</PageTitle>
+
+<div class="container mt-4">
+
+    <h3>Student Performance Analysis</h3>
+
+    <p class="text-muted">
+        Analyse academic progress, subject performance and grade results.
+    </p>
+
+    @if (!string.IsNullOrWhiteSpace(message))
+    {
+        <div class="alert alert-info">@message</div>
+    }
+
+    <!-- Student Selection -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <strong>Select Student</strong>
+        </div>
+
+        <div class="card-body">
+            <div class="row align-items-end">
+                <div class="col-md-8 mb-3">
+                    <label class="form-label">Student</label>
+
+                    <select class="form-select" @bind="selectedStudentId">
+                        <option value="0">Select Student</option>
+
+                        @foreach (var student in students)
+                        {
+                            <option value="@student.StudentId">
+                                @student.StudentNumber - @student.FullName
+                            </option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-4 mb-3">
+                    <button class="btn btn-primary w-100"
+                            @onclick="AnalysePerformance">
+                        Analyse Performance
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (hasAnalysed)
+    {
+        @if (allResults.Count == 0)
+        {
+            <div class="alert alert-warning">
+                No enrolment records were found for this student.
+            </div>
+        }
+        else
+        {
+            <!-- Performance Summary -->
+            <div class="row mb-4">
+
+                <div class="col-md-3 mb-3">
+                    <div class="card text-center h-100">
+                        <div class="card-body">
+                            <h6 class="text-muted">Total Subjects</h6>
+                            <h2>@allResults.Count</h2>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-3 mb-3">
+                    <div class="card text-center h-100">
+                        <div class="card-body">
+                            <h6 class="text-muted">Completed</h6>
+                            <h2 class="text-success">@completedCount</h2>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-3 mb-3">
+                    <div class="card text-center h-100">
+                        <div class="card-body">
+                            <h6 class="text-muted">Pending</h6>
+                            <h2 class="text-warning">@pendingCount</h2>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-3 mb-3">
+                    <div class="card text-center h-100">
+                        <div class="card-body">
+                            <h6 class="text-muted">Average Percentage</h6>
+                            <h2 class="text-primary">
+                                @(completedCount > 0
+                                    ? $"{averagePercentage:0.00}%"
+                                    : "N/A")
+                            </h2>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Highest and Lowest Performance -->
+            <div class="row mb-4">
+
+                <div class="col-md-6 mb-3">
+                    <div class="card h-100">
+                        <div class="card-body">
+                            <h5 class="text-success">Highest Performance</h5>
+
+                            @if (highestResult != null)
+                            {
+                                <h4>@highestResult.SubjectName</h4>
+                                <h3>
+                                    @highestResult.FinalPercentage.ToString("0.00")%
+                                </h3>
+                                <p>Grade: @highestResult.Grade</p>
+                            }
+                            else
+                            {
+                                <p>No completed results available.</p>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <div class="card h-100">
+                        <div class="card-body">
+                            <h5 class="text-danger">Lowest Performance</h5>
+
+                            @if (lowestResult != null)
+                            {
+                                <h4>@lowestResult.SubjectName</h4>
+                                <h3>
+                                    @lowestResult.FinalPercentage.ToString("0.00")%
+                                </h3>
+                                <p>Grade: @lowestResult.Grade</p>
+                            }
+                            else
+                            {
+                                <p>No completed results available.</p>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Subject Performance Comparison -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <strong>Subject Performance Comparison</strong>
+                </div>
+
+                <div class="card-body">
+
+                    @if (completedResults.Count == 0)
+                    {
+                        <p>No completed subject results are available for comparison.</p>
+                    }
+                    else
+                    {
+                        @foreach (var result in completedResults)
+                        {
+                            <div class="mb-3">
+
+                                <div class="d-flex justify-content-between mb-1">
+                                    <strong>@result.SubjectName</strong>
+
+                                    <span>
+                                        @result.FinalPercentage.ToString("0.00")%
+                                        (@result.Grade)
+                                    </span>
+                                </div>
+
+                                <div class="progress" style="height: 20px;">
+                                    <div class="progress-bar"
+                                         role="progressbar"
+                                         style="@GetProgressStyle(result.FinalPercentage)"
+                                         aria-valuenow="@result.FinalPercentage"
+                                         aria-valuemin="0"
+                                         aria-valuemax="100">
+                                        @result.FinalPercentage.ToString("0.0")%
+                                    </div>
+                                </div>
+
+                            </div>
+                        }
+                    }
+
+                </div>
+            </div>
+
+            <!-- Detailed Performance Table -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <strong>Detailed Academic Performance</strong>
+                </div>
+
+                <div class="card-body">
+                    <div class="table-responsive">
+
+                        <table class="table table-bordered table-striped">
+
+                            <thead>
+                                <tr>
+                                    <th>Subject Code</th>
+                                    <th>Subject Name</th>
+                                    <th>Semester</th>
+                                    <th>Credits</th>
+                                    <th>Percentage</th>
+                                    <th>Grade</th>
+                                    <th>Grade Point</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                @foreach (var result in allResults)
+                                {
+                                    <tr>
+                                        <td>@result.SubjectCode</td>
+                                        <td>@result.SubjectName</td>
+                                        <td>
+                                            @result.SemesterName
+                                            (@result.AcademicYear)
+                                        </td>
+                                        <td>@result.CreditValue</td>
+
+                                        <td>
+                                            @(result.IsComplete
+                                                ? $"{result.FinalPercentage:0.00}%"
+                                                : "Pending")
+                                        </td>
+
+                                        <td>@result.Grade</td>
+
+                                        <td>
+                                            @(result.IsComplete
+                                                ? result.GradePoint.ToString("0.00")
+                                                : "-")
+                                        </td>
+
+                                        <td>
+                                            @if (result.IsComplete)
+                                            {
+                                                <span class="badge bg-success">
+                                                    Completed
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-warning text-dark">
+                                                    Pending
+                                                </span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+
+                        </table>
+
+                    </div>
+                </div>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private List<Student> students = new();
+    private List<SubjectResult> allResults = new();
+    private List<SubjectResult> completedResults = new();
+
+    private int selectedStudentId;
+
+    private int completedCount;
+    private int pendingCount;
+
+    private decimal averagePercentage;
+
+    private SubjectResult? highestResult;
+    private SubjectResult? lowestResult;
+
+    private bool hasAnalysed;
+    private string message = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        students = await GradeService.GetStudentsAsync();
+    }
+
+    private async Task AnalysePerformance()
+    {
+        message = string.Empty;
+        hasAnalysed = false;
+
+        if (selectedStudentId <= 0)
+        {
+            message = "Please select a student first.";
+            return;
+        }
+
+        allResults = await GradeService.GetStudentResultsAsync(
+            selectedStudentId);
+
+        completedResults = allResults
+            .Where(r => r.IsComplete)
+            .ToList();
+
+        completedCount = completedResults.Count;
+
+        pendingCount = allResults.Count - completedCount;
+
+        averagePercentage = completedCount > 0
+            ? completedResults.Average(r => r.FinalPercentage)
+            : 0;
+
+        highestResult = completedResults
+            .OrderByDescending(r => r.FinalPercentage)
+            .FirstOrDefault();
+
+        lowestResult = completedResults
+            .OrderBy(r => r.FinalPercentage)
+            .FirstOrDefault();
+
+        hasAnalysed = true;
+    }
+
+    private string GetProgressStyle(decimal percentage)
+    {
+        decimal safePercentage = Math.Clamp(percentage, 0m, 100m);
+
+        return $"width: {safePercentage:0.##}%;";
+    }
+}

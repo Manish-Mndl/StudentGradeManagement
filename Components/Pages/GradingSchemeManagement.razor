@@ -1,0 +1,409 @@
+﻿@page "/grading-schemes"
+@using Microsoft.JSInterop
+@using StudentGradeManagement.Models
+@using StudentGradeManagement.Services
+@inject GradingSchemeService GradingService
+
+
+<PageTitle>Grading Scheme Management</PageTitle>
+
+<div class="container mt-4">
+    <h3>Grading Scheme Management</h3>
+    <p class="text-muted">
+        Create programme grading schemes and configure their grade boundaries.
+    </p>
+
+    @if (!string.IsNullOrWhiteSpace(message))
+    {
+        <div class="alert @(isError ? "alert-danger" : "alert-success")">
+            @message
+        </div>
+    }
+
+    <div class="card mb-4">
+        <div class="card-header">
+            <strong>@(editingScheme ? "Edit Grading Scheme" : "Add Grading Scheme")</strong>
+        </div>
+        <div class="card-body">
+            <div class="mb-3">
+                <label class="form-label">Programme</label>
+                <select class="form-select" @bind="schemeForm.ProgrammeId">
+                    <option value="0">Select Programme</option>
+                    @foreach (var programme in programmes)
+                       {
+                        <option value="@programme.ProgrammeId">
+                            @programme.ProgrammeName
+                        </option>
+                    }
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Scheme Name</label>
+                <input class="form-control" @bind="schemeForm.SchemeName"
+                       placeholder="e.g. Standard 4.0 Grading Scheme" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Description</label>
+                <textarea class="form-control" @bind="schemeForm.Description"
+                          rows="2"></textarea>
+            </div>
+
+            <button class="btn btn-primary" @onclick="SaveScheme">
+                @(editingScheme ? "Update Scheme" : "Add Scheme")
+            </button>
+            <button class="btn btn-secondary ms-2" @onclick="ClearSchemeForm">
+                Clear
+            </button>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header"><strong>Existing Grading Schemes</strong></div>
+        <div class="card-body">
+            <input class="form-control mb-3" placeholder="Search schemes..."
+                   @bind="searchText" @bind:event="oninput" />
+
+            @if (schemes.Count == 0)
+            {
+                <p>No grading schemes found.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-striped table-bordered">
+                        <thead>
+                            <tr>
+                                <th>Scheme</th>
+                                <th>Programme</th>
+                                <th>Description</th>
+                                <th>Boundaries</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var scheme in FilteredSchemes)
+                            {
+                                <tr>
+                                    <td>@scheme.SchemeName</td>
+                                    <td>@scheme.Programme?.ProgrammeName</td>
+                                    <td>@scheme.Description</td>
+                                    <td>@scheme.GradeBoundaries.Count</td>
+                                    <td>
+                                        <button class="btn btn-sm btn-info me-1"
+                                                @onclick="() => SelectScheme(scheme.GradingSchemeId)">
+                                            Manage Grades
+                                        </button>
+                                        <button class="btn btn-sm btn-warning me-1"
+                                                @onclick="() => EditScheme(scheme)">
+                                            Edit
+                                        </button>
+                                        <button class="btn btn-sm btn-danger"
+                                                @onclick="() => DeleteScheme(scheme.GradingSchemeId)">
+                                            Delete
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    @if (selectedScheme != null)
+    {
+        <div class="card mb-4">
+            <div class="card-header">
+                <strong>Grade Boundaries: @selectedScheme.SchemeName</strong>
+            </div>
+            <div class="card-body">
+                <p class="text-muted">
+                    Set the percentage range and grade point for each grade.
+                    Grade ranges in the same scheme must not overlap.
+                </p>
+
+                <div class="row">
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Grade</label>
+                        <input class="form-control" @bind="boundaryForm.Grade"
+                               placeholder="e.g. A+" />
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Minimum Percentage</label>
+                        <input type="number" class="form-control"
+                               step="0.01" min="0" max="100"
+                               @bind="boundaryForm.MinimumPercentage" />
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Maximum Percentage</label>
+                        <input type="number" class="form-control"
+                               step="0.01" min="0" max="100"
+                               @bind="boundaryForm.MaximumPercentage" />
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Grade Point</label>
+                        <input type="number" class="form-control"
+                               step="0.01" min="0" max="4"
+                               @bind="boundaryForm.GradePoint" />
+                    </div>
+                </div>
+
+                <button class="btn btn-primary" @onclick="SaveBoundary">
+                    @(editingBoundary ? "Update Grade" : "Add Grade")
+                </button>
+                <button class="btn btn-secondary ms-2" @onclick="ClearBoundaryForm">
+                    Clear
+                </button>
+
+                <hr />
+
+                @if (selectedScheme.GradeBoundaries.Count == 0)
+                {
+                    <p>No grade boundaries have been added to this scheme.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Grade</th>
+                                    <th>Minimum %</th>
+                                    <th>Maximum %</th>
+                                    <th>Grade Point</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var boundary in selectedScheme.GradeBoundaries
+                                    .OrderByDescending(b => b.MinimumPercentage))
+                                {
+                                    <tr>
+                                        <td>@boundary.Grade</td>
+                                        <td>@boundary.MinimumPercentage.ToString("0.##")%</td>
+                                        <td>@boundary.MaximumPercentage.ToString("0.##")%</td>
+                                        <td>@boundary.GradePoint.ToString("0.##")</td>
+                                        <td>
+                                            <button class="btn btn-sm btn-warning me-1"
+                                                    @onclick="() => EditBoundary(boundary)">
+                                                Edit
+                                            </button>
+                                            <button class="btn btn-sm btn-danger"
+                                                    @onclick="() => DeleteBoundary(boundary.GradeBoundaryId)">
+                                                Delete
+                                            </button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private List<Programme> programmes = new();
+    private List<GradingScheme> schemes = new();
+
+    private GradingScheme schemeForm = new();
+    private GradeBoundary boundaryForm = new();
+
+    private GradingScheme? selectedScheme;
+
+    private bool editingScheme;
+    private bool editingBoundary;
+    private string searchText = string.Empty;
+    private string message = string.Empty;
+    private bool isError;
+
+    private IEnumerable<GradingScheme> FilteredSchemes =>
+        schemes.Where(s =>
+            s.SchemeName.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
+            (s.Programme?.ProgrammeName?.Contains(
+                searchText, StringComparison.OrdinalIgnoreCase) ?? false));
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        programmes = await GradingService.GetProgrammesAsync();
+        schemes = await GradingService.GetAllSchemesAsync();
+
+        if (selectedScheme != null)
+        {
+            selectedScheme = schemes.FirstOrDefault(s =>
+                s.GradingSchemeId == selectedScheme.GradingSchemeId);
+        }
+    }
+
+    private async Task SaveScheme()
+    {
+        if (schemeForm.ProgrammeId <= 0 ||
+            string.IsNullOrWhiteSpace(schemeForm.SchemeName))
+        {
+            ShowMessage("Please select a programme and enter a scheme name.", true);
+            return;
+        }
+
+        string? error;
+
+        if (editingScheme)
+            error = await GradingService.UpdateSchemeAsync(schemeForm);
+        else
+            error = await GradingService.AddSchemeAsync(schemeForm);
+
+        if (error != null)
+        {
+            ShowMessage(error, true);
+            return;
+        }
+
+        ShowMessage("Grading scheme saved successfully.", false);
+        ClearSchemeForm();
+        await LoadData();
+    }
+
+    private void EditScheme(GradingScheme scheme)
+    {
+        schemeForm = new GradingScheme
+        {
+            GradingSchemeId = scheme.GradingSchemeId,
+            ProgrammeId = scheme.ProgrammeId,
+            SchemeName = scheme.SchemeName,
+            Description = scheme.Description
+        };
+
+        editingScheme = true;
+        message = string.Empty;
+    }
+
+    private async Task DeleteScheme(int id)
+    {
+        bool confirmed = await ConfirmDelete(
+            "Are you sure you want to delete this grading scheme?");
+
+        if (!confirmed) return;
+
+        string? error = await GradingService.DeleteSchemeAsync(id);
+
+        if (error != null)
+        {
+            ShowMessage(error, true);
+            return;
+        }
+
+        if (selectedScheme?.GradingSchemeId == id)
+            selectedScheme = null;
+
+        ShowMessage("Grading scheme deleted successfully.", false);
+        await LoadData();
+    }
+
+    private void ClearSchemeForm()
+    {
+        schemeForm = new GradingScheme();
+        editingScheme = false;
+    }
+
+    private void SelectScheme(int id)
+    {
+        selectedScheme = schemes.FirstOrDefault(s =>
+            s.GradingSchemeId == id);
+
+        ClearBoundaryForm();
+        message = string.Empty;
+    }
+
+    private async Task SaveBoundary()
+    {
+        if (selectedScheme == null)
+        {
+            ShowMessage("Please select a grading scheme first.", true);
+            return;
+        }
+
+        boundaryForm.GradingSchemeId = selectedScheme.GradingSchemeId;
+
+        string? error;
+
+        if (editingBoundary)
+            error = await GradingService.UpdateBoundaryAsync(boundaryForm);
+        else
+            error = await GradingService.AddBoundaryAsync(boundaryForm);
+
+        if (error != null)
+        {
+            ShowMessage(error, true);
+            return;
+        }
+
+        ShowMessage("Grade boundary saved successfully.", false);
+        ClearBoundaryForm();
+        await LoadData();
+    }
+
+    private void EditBoundary(GradeBoundary boundary)
+    {
+        boundaryForm = new GradeBoundary
+        {
+            GradeBoundaryId = boundary.GradeBoundaryId,
+            GradingSchemeId = boundary.GradingSchemeId,
+            Grade = boundary.Grade,
+            MinimumPercentage = boundary.MinimumPercentage,
+            MaximumPercentage = boundary.MaximumPercentage,
+            GradePoint = boundary.GradePoint
+        };
+
+        editingBoundary = true;
+        message = string.Empty;
+    }
+
+    private async Task DeleteBoundary(int id)
+    {
+        bool confirmed = await ConfirmDelete(
+            "Are you sure you want to delete this grade boundary?");
+
+        if (!confirmed) return;
+
+        string? error = await GradingService.DeleteBoundaryAsync(id);
+
+        if (error != null)
+        {
+            ShowMessage(error, true);
+            return;
+        }
+
+        ShowMessage("Grade boundary deleted successfully.", false);
+        await LoadData();
+    }
+
+    private void ClearBoundaryForm()
+    {
+        boundaryForm = new GradeBoundary();
+        editingBoundary = false;
+    }
+
+    private async Task<bool> ConfirmDelete(string prompt)
+    {
+        // Uses the browser confirmation dialog.
+        return await JSRuntime.InvokeAsync<bool>("confirm", prompt);
+    }
+
+    private void ShowMessage(string text, bool error)
+    {
+        message = text;
+        isError = error;
+    }
+
+    [Inject]
+    private Microsoft.JSInterop.IJSRuntime JSRuntime { get; set; } = default!;
+}
