@@ -5,42 +5,40 @@
 @using Microsoft.AspNetCore.Components.Forms
 
 @inject StudentService StudentService
+@inject ProgrammeService ProgrammeService
 
 <PageTitle>Student Management</PageTitle>
 
-<div class="container-fluid p-4">
+<div class="container mt-4">
 
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <h2>Student Management</h2>
-            <p class="text-muted">Manage student information and academic programmes.</p>
-        </div>
-
-        <button class="btn btn-primary" @onclick="ShowAddForm">
-            + Add Student
-        </button>
-    </div>
+    <h3>Student Management</h3>
+    <p>Manage student records in the system.</p>
 
     @if (!string.IsNullOrWhiteSpace(message))
     {
-        <div class="alert alert-info">@message</div>
+        <div class="alert alert-info" role="alert">
+            @message
+        </div>
     }
 
     @if (showForm)
     {
-        <div class="card shadow-sm mb-4">
+        <div class="card mb-4">
             <div class="card-header">
-                <h5 class="mb-0">@(isEditing ? "Edit Student" : "Add New Student")</h5>
+                <h5>@(isEditing ? "Edit Student" : "Add New Student")</h5>
             </div>
 
             <div class="card-body">
-                <EditForm Model="studentForm" OnValidSubmit="SaveStudentAsync">
+
+                <EditForm Model="studentForm"
+                          OnValidSubmit="SaveStudentAsync">
+
                     <DataAnnotationsValidator />
                     <ValidationSummary />
 
-                    <div class="row g-3">
+                    <div class="row">
 
-                        <div class="col-md-6">
+                        <div class="col-md-6 mb-3">
                             <label class="form-label">Student Number</label>
                             <InputText class="form-control"
                                        @bind-Value="studentForm.StudentNumber"
@@ -48,7 +46,7 @@
                             <ValidationMessage For="@(() => studentForm.StudentNumber)" />
                         </div>
 
-                        <div class="col-md-6">
+                        <div class="col-md-6 mb-3">
                             <label class="form-label">Full Name</label>
                             <InputText class="form-control"
                                        @bind-Value="studentForm.FullName"
@@ -56,7 +54,7 @@
                             <ValidationMessage For="@(() => studentForm.FullName)" />
                         </div>
 
-                        <div class="col-md-6">
+                        <div class="col-md-6 mb-3">
                             <label class="form-label">Email</label>
                             <InputText class="form-control"
                                        @bind-Value="studentForm.Email"
@@ -64,30 +62,32 @@
                             <ValidationMessage For="@(() => studentForm.Email)" />
                         </div>
 
-                        <div class="col-md-6">
+                        <div class="col-md-6 mb-3">
                             <label class="form-label">Phone</label>
                             <InputText class="form-control"
                                        @bind-Value="studentForm.Phone"
                                        placeholder="Enter phone number" />
                         </div>
 
-                        <div class="col-md-6">
+                        <div class="col-md-6 mb-3">
                             <label class="form-label">Date of Birth</label>
                             <InputDate class="form-control"
                                        @bind-Value="studentForm.DateOfBirth" />
                         </div>
 
-                        <div class="col-md-6">
+                        <div class="col-md-6 mb-3">
                             <label class="form-label">Admission Date</label>
                             <InputDate class="form-control"
                                        @bind-Value="studentForm.AdmissionDate" />
                         </div>
 
-                        <div class="col-md-6">
+                        <div class="col-md-6 mb-3">
                             <label class="form-label">Programme</label>
+
                             <InputSelect class="form-select"
                                          @bind-Value="studentForm.ProgrammeId">
-                                <option value="0">Select Programme</option>
+
+                                <option value="0">-- Select Programme --</option>
 
                                 @foreach (var programme in programmes)
                                 {
@@ -95,140 +95,192 @@
                                         @programme.ProgrammeName
                                     </option>
                                 }
+
                             </InputSelect>
+
+                            @if (programmes.Count == 0)
+                            {
+                                <small class="text-danger">
+                                    No programmes available. Please add a programme first.
+                                </small>
+                            }
+
                         </div>
 
-                        <div class="col-md-6">
+                        <div class="col-md-6 mb-3">
                             <label class="form-label">Address</label>
                             <InputText class="form-control"
                                        @bind-Value="studentForm.Address"
                                        placeholder="Enter address" />
                         </div>
 
-                        <div class="col-md-6">
+                        <div class="col-md-6 mb-3">
                             <div class="form-check mt-4">
                                 <InputCheckbox class="form-check-input"
                                                @bind-Value="studentForm.IsActive" />
-                                <label class="form-check-label">Active Student</label>
+
+                                <label class="form-check-label">
+                                    Active Student
+                                </label>
                             </div>
                         </div>
 
                     </div>
 
-                    <div class="mt-4">
-                        <button type="submit" class="btn btn-success me-2">
-                            @(isEditing ? "Update Student" : "Save Student")
-                        </button>
+                    <button type="submit"
+                            class="btn btn-success"
+                            disabled="@isSaving">
 
-                        <button type="button"
-                                class="btn btn-secondary"
-                                @onclick="CancelForm">
-                            Cancel
-                        </button>
-                    </div>
+                        @(isSaving
+                            ? "Saving..."
+                            : isEditing ? "Update Student" : "Save Student")
+
+                    </button>
+
+                    <button type="button"
+                            class="btn btn-secondary ms-2"
+                            @onclick="CancelForm"
+                            disabled="@isSaving">
+                        Cancel
+                    </button>
 
                 </EditForm>
+
             </div>
         </div>
     }
 
-    <div class="card shadow-sm">
+    <div class="mb-3">
+        <button class="btn btn-primary"
+                @onclick="ShowAddFormAsync"
+                disabled="@isSaving">
+
+            <span class="me-1">+</span> Add New Student
+
+        </button>
+    </div>
+
+    <div class="card mb-3">
         <div class="card-body">
 
-            <h5 class="mb-3">Student Records</h5>
+            <label class="form-label">Search Students</label>
 
-            <div class="input-group mb-3">
+            <div class="input-group">
+
                 <input class="form-control"
                        placeholder="Search by name, student number or email..."
-                       @bind="searchTerm" />
+                       @bind="searchTerm"
+                       @bind:event="oninput" />
 
-                <button class="btn btn-outline-primary"
+                <button class="btn btn-primary"
                         @onclick="LoadStudentsAsync">
                     Search
                 </button>
 
-                <button class="btn btn-outline-secondary"
+                <button class="btn btn-secondary"
                         @onclick="ClearSearchAsync">
                     Clear
                 </button>
+
             </div>
-
-            @if (isLoading)
-            {
-                <p>Loading student records...</p>
-            }
-            else if (students.Count == 0)
-            {
-                <div class="alert alert-light">
-                    No student records found. Click Add Student to create one.
-                </div>
-            }
-            else
-            {
-                <div class="table-responsive">
-                    <table class="table table-bordered table-hover align-middle">
-
-                        <thead class="table-light">
-                            <tr>
-                                <th>Student Number</th>
-                                <th>Full Name</th>
-                                <th>Email</th>
-                                <th>Programme</th>
-                                <th>Status</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-                            @foreach (var student in students)
-                            {
-                                <tr @key="student.StudentId">
-                                    <td>@student.StudentNumber</td>
-                                    <td>@student.FullName</td>
-                                    <td>@student.Email</td>
-                                    <td>@(student.Programme?.ProgrammeName ?? "Not assigned")</td>
-                                    <td>
-                                        @if (student.IsActive)
-                                        {
-                                            <span class="badge bg-success">Active</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="badge bg-secondary">Inactive</span>
-                                        }
-                                    </td>
-                                    <td>
-                                        <button class="btn btn-sm btn-warning me-1"
-                                                @onclick="() => EditStudent(student)">
-                                            Edit
-                                        </button>
-
-                                        @if (student.IsActive)
-                                        {
-                                            <button class="btn btn-sm btn-danger"
-                                                    @onclick="() => DeactivateStudentAsync(student.StudentId)">
-                                                Deactivate
-                                            </button>
-                                        }
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-
-                    </table>
-                </div>
-            }
-
-            <p class="text-muted mt-2">
-                Total displayed students: @students.Count
-            </p>
-
         </div>
+    </div>
+
+    <div class="card p-3">
+
+        <h5>Student List</h5>
+
+        @if (isLoading)
+        {
+            <p>Loading students...</p>
+        }
+        else if (students.Count == 0)
+        {
+            <div class="alert alert-warning">
+                No students found.
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+
+                <table class="table table-bordered table-striped">
+
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Student Number</th>
+                            <th>Full Name</th>
+                            <th>Email</th>
+                            <th>Phone</th>
+                            <th>Programme</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        @foreach (var student in students)
+                        {
+                            <tr>
+
+                                <td>@student.StudentNumber</td>
+                                <td>@student.FullName</td>
+                                <td>@student.Email</td>
+                                <td>@student.Phone</td>
+
+                                <td>
+                                    @(student.Programme?.ProgrammeName ?? "Not assigned")
+                                </td>
+
+                                <td>
+                                    @if (student.IsActive)
+                                    {
+                                        <span class="badge bg-success">
+                                            Active
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">
+                                            Inactive
+                                        </span>
+                                    }
+                                </td>
+
+                                <td>
+
+                                    <button class="btn btn-warning btn-sm"
+                                            @onclick="() => EditStudent(student)">
+                                        Edit
+                                    </button>
+
+                                    @if (student.IsActive)
+                                    {
+                                        <button class="btn btn-danger btn-sm ms-1"
+                                                @onclick="() => DeactivateStudentAsync(student.StudentId)">
+                                            Deactivate
+                                        </button>
+                                    }
+
+                                </td>
+
+                            </tr>
+                        }
+
+                    </tbody>
+
+                </table>
+
+            </div>
+        }
+
     </div>
 
 </div>
 
 @code {
+
     private List<Student> students = new();
     private List<Programme> programmes = new();
 
@@ -237,6 +289,7 @@
     private bool showForm;
     private bool isEditing;
     private bool isLoading;
+    private bool isSaving;
 
     private string searchTerm = string.Empty;
     private string message = string.Empty;
@@ -247,11 +300,13 @@
         await LoadStudentsAsync();
     }
 
+    // Load all programmes for the dropdown
     private async Task LoadProgrammesAsync()
     {
-        programmes = await StudentService.GetAllProgrammesAsync();
+        programmes = await ProgrammeService.GetAllProgrammesAsync();
     }
 
+    // Load students and search results
     private async Task LoadStudentsAsync()
     {
         isLoading = true;
@@ -272,19 +327,36 @@
         }
     }
 
-    private void ShowAddForm()
+    // Open the add student form
+    private async Task ShowAddFormAsync()
     {
-        studentForm = new Student
-        {
-            AdmissionDate = DateTime.Today,
-            IsActive = true
-        };
-
-        isEditing = false;
-        showForm = true;
         message = string.Empty;
+
+        try
+        {
+            await LoadProgrammesAsync();
+
+            studentForm = new Student
+            {
+                AdmissionDate = DateTime.Today,
+                IsActive = true
+            };
+
+            isEditing = false;
+            showForm = true;
+
+            if (programmes.Count == 0)
+            {
+                message = "No programmes found. Please add a programme first.";
+            }
+        }
+        catch (Exception ex)
+        {
+            message = $"Unable to load programmes: {ex.Message}";
+        }
     }
 
+    // Open the edit student form
     private void EditStudent(Student student)
     {
         studentForm = new Student
@@ -306,6 +378,7 @@
         message = string.Empty;
     }
 
+    // Save or update a student
     private async Task SaveStudentAsync()
     {
         if (studentForm.ProgrammeId <= 0)
@@ -313,6 +386,9 @@
             message = "Please select a programme.";
             return;
         }
+
+        isSaving = true;
+        message = string.Empty;
 
         try
         {
@@ -328,20 +404,30 @@
             }
 
             showForm = false;
+
             await LoadStudentsAsync();
         }
         catch (Exception ex)
         {
             message = $"Unable to save student: {ex.Message}";
         }
+        finally
+        {
+            isSaving = false;
+        }
     }
 
+    // Deactivate a student
     private async Task DeactivateStudentAsync(int studentId)
     {
+        message = string.Empty;
+
         try
         {
             await StudentService.DeactivateStudentAsync(studentId);
+
             message = "Student deactivated successfully.";
+
             await LoadStudentsAsync();
         }
         catch (Exception ex)
@@ -350,16 +436,19 @@
         }
     }
 
+    // Clear search
     private async Task ClearSearchAsync()
     {
         searchTerm = string.Empty;
         await LoadStudentsAsync();
     }
 
+    // Cancel the form
     private void CancelForm()
     {
         showForm = false;
         studentForm = new Student();
         message = string.Empty;
     }
+
 }
