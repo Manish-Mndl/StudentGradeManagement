@@ -1,0 +1,365 @@
+﻿@page "/students"
+
+@using StudentGradeManagement.Models
+@using StudentGradeManagement.Services
+@using Microsoft.AspNetCore.Components.Forms
+
+@inject StudentService StudentService
+
+<PageTitle>Student Management</PageTitle>
+
+<div class="container-fluid p-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2>Student Management</h2>
+            <p class="text-muted">Manage student information and academic programmes.</p>
+        </div>
+
+        <button class="btn btn-primary" @onclick="ShowAddForm">
+            + Add Student
+        </button>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(message))
+    {
+        <div class="alert alert-info">@message</div>
+    }
+
+    @if (showForm)
+    {
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">@(isEditing ? "Edit Student" : "Add New Student")</h5>
+            </div>
+
+            <div class="card-body">
+                <EditForm Model="studentForm" OnValidSubmit="SaveStudentAsync">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary />
+
+                    <div class="row g-3">
+
+                        <div class="col-md-6">
+                            <label class="form-label">Student Number</label>
+                            <InputText class="form-control"
+                                       @bind-Value="studentForm.StudentNumber"
+                                       placeholder="Enter student number" />
+                            <ValidationMessage For="@(() => studentForm.StudentNumber)" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Full Name</label>
+                            <InputText class="form-control"
+                                       @bind-Value="studentForm.FullName"
+                                       placeholder="Enter full name" />
+                            <ValidationMessage For="@(() => studentForm.FullName)" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Email</label>
+                            <InputText class="form-control"
+                                       @bind-Value="studentForm.Email"
+                                       placeholder="Enter email address" />
+                            <ValidationMessage For="@(() => studentForm.Email)" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Phone</label>
+                            <InputText class="form-control"
+                                       @bind-Value="studentForm.Phone"
+                                       placeholder="Enter phone number" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Date of Birth</label>
+                            <InputDate class="form-control"
+                                       @bind-Value="studentForm.DateOfBirth" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Admission Date</label>
+                            <InputDate class="form-control"
+                                       @bind-Value="studentForm.AdmissionDate" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Programme</label>
+                            <InputSelect class="form-select"
+                                         @bind-Value="studentForm.ProgrammeId">
+                                <option value="0">Select Programme</option>
+
+                                @foreach (var programme in programmes)
+                                {
+                                    <option value="@programme.ProgrammeId">
+                                        @programme.ProgrammeName
+                                    </option>
+                                }
+                            </InputSelect>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Address</label>
+                            <InputText class="form-control"
+                                       @bind-Value="studentForm.Address"
+                                       placeholder="Enter address" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="form-check mt-4">
+                                <InputCheckbox class="form-check-input"
+                                               @bind-Value="studentForm.IsActive" />
+                                <label class="form-check-label">Active Student</label>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <div class="mt-4">
+                        <button type="submit" class="btn btn-success me-2">
+                            @(isEditing ? "Update Student" : "Save Student")
+                        </button>
+
+                        <button type="button"
+                                class="btn btn-secondary"
+                                @onclick="CancelForm">
+                            Cancel
+                        </button>
+                    </div>
+
+                </EditForm>
+            </div>
+        </div>
+    }
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+
+            <h5 class="mb-3">Student Records</h5>
+
+            <div class="input-group mb-3">
+                <input class="form-control"
+                       placeholder="Search by name, student number or email..."
+                       @bind="searchTerm" />
+
+                <button class="btn btn-outline-primary"
+                        @onclick="LoadStudentsAsync">
+                    Search
+                </button>
+
+                <button class="btn btn-outline-secondary"
+                        @onclick="ClearSearchAsync">
+                    Clear
+                </button>
+            </div>
+
+            @if (isLoading)
+            {
+                <p>Loading student records...</p>
+            }
+            else if (students.Count == 0)
+            {
+                <div class="alert alert-light">
+                    No student records found. Click Add Student to create one.
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-bordered table-hover align-middle">
+
+                        <thead class="table-light">
+                            <tr>
+                                <th>Student Number</th>
+                                <th>Full Name</th>
+                                <th>Email</th>
+                                <th>Programme</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            @foreach (var student in students)
+                            {
+                                <tr @key="student.StudentId">
+                                    <td>@student.StudentNumber</td>
+                                    <td>@student.FullName</td>
+                                    <td>@student.Email</td>
+                                    <td>@(student.Programme?.ProgrammeName ?? "Not assigned")</td>
+                                    <td>
+                                        @if (student.IsActive)
+                                        {
+                                            <span class="badge bg-success">Active</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary">Inactive</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <button class="btn btn-sm btn-warning me-1"
+                                                @onclick="() => EditStudent(student)">
+                                            Edit
+                                        </button>
+
+                                        @if (student.IsActive)
+                                        {
+                                            <button class="btn btn-sm btn-danger"
+                                                    @onclick="() => DeactivateStudentAsync(student.StudentId)">
+                                                Deactivate
+                                            </button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+
+                    </table>
+                </div>
+            }
+
+            <p class="text-muted mt-2">
+                Total displayed students: @students.Count
+            </p>
+
+        </div>
+    </div>
+
+</div>
+
+@code {
+    private List<Student> students = new();
+    private List<Programme> programmes = new();
+
+    private Student studentForm = new();
+
+    private bool showForm;
+    private bool isEditing;
+    private bool isLoading;
+
+    private string searchTerm = string.Empty;
+    private string message = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadProgrammesAsync();
+        await LoadStudentsAsync();
+    }
+
+    private async Task LoadProgrammesAsync()
+    {
+        programmes = await StudentService.GetAllProgrammesAsync();
+    }
+
+    private async Task LoadStudentsAsync()
+    {
+        isLoading = true;
+
+        try
+        {
+            students = string.IsNullOrWhiteSpace(searchTerm)
+                ? await StudentService.GetAllStudentsAsync()
+                : await StudentService.SearchStudentsAsync(searchTerm);
+        }
+        catch (Exception ex)
+        {
+            message = $"Unable to load students: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void ShowAddForm()
+    {
+        studentForm = new Student
+        {
+            AdmissionDate = DateTime.Today,
+            IsActive = true
+        };
+
+        isEditing = false;
+        showForm = true;
+        message = string.Empty;
+    }
+
+    private void EditStudent(Student student)
+    {
+        studentForm = new Student
+        {
+            StudentId = student.StudentId,
+            StudentNumber = student.StudentNumber,
+            FullName = student.FullName,
+            Email = student.Email,
+            Phone = student.Phone,
+            DateOfBirth = student.DateOfBirth,
+            Address = student.Address,
+            AdmissionDate = student.AdmissionDate,
+            IsActive = student.IsActive,
+            ProgrammeId = student.ProgrammeId
+        };
+
+        isEditing = true;
+        showForm = true;
+        message = string.Empty;
+    }
+
+    private async Task SaveStudentAsync()
+    {
+        if (studentForm.ProgrammeId <= 0)
+        {
+            message = "Please select a programme.";
+            return;
+        }
+
+        try
+        {
+            if (isEditing)
+            {
+                await StudentService.UpdateStudentAsync(studentForm);
+                message = "Student updated successfully.";
+            }
+            else
+            {
+                await StudentService.AddStudentAsync(studentForm);
+                message = "Student added successfully.";
+            }
+
+            showForm = false;
+            await LoadStudentsAsync();
+        }
+        catch (Exception ex)
+        {
+            message = $"Unable to save student: {ex.Message}";
+        }
+    }
+
+    private async Task DeactivateStudentAsync(int studentId)
+    {
+        try
+        {
+            await StudentService.DeactivateStudentAsync(studentId);
+            message = "Student deactivated successfully.";
+            await LoadStudentsAsync();
+        }
+        catch (Exception ex)
+        {
+            message = $"Unable to deactivate student: {ex.Message}";
+        }
+    }
+
+    private async Task ClearSearchAsync()
+    {
+        searchTerm = string.Empty;
+        await LoadStudentsAsync();
+    }
+
+    private void CancelForm()
+    {
+        showForm = false;
+        studentForm = new Student();
+        message = string.Empty;
+    }
+}

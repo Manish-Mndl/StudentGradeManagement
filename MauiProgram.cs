@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using StudentGradeManagement.Data;
+using StudentGradeManagement.Services;
 
 namespace StudentGradeManagement
 {
@@ -40,6 +41,12 @@ namespace StudentGradeManagement
 
             // Register Blazor WebView
             builder.Services.AddMauiBlazorWebView();
+
+            //Register application services
+            builder.Services.AddScoped<StudentGradeManagement.Services.StudentService>();
+
+            builder.Services.AddScoped<ProgrammeService>();
+
 
 #if DEBUG
             builder.Services.AddBlazorWebViewDeveloperTools();
