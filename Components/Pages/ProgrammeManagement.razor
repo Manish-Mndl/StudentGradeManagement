@@ -35,7 +35,6 @@
 
             <div class="mb-3">
                 <label class="form-label">Programme Name</label>
-
                 <input class="form-control"
                        @bind="currentProgramme.ProgrammeName"
                        placeholder="Enter programme name"
@@ -44,7 +43,6 @@
 
             <div class="mb-3">
                 <label class="form-label">Programme Code</label>
-
                 <input class="form-control"
                        @bind="currentProgramme.ProgrammeCode"
                        placeholder="Enter programme code"
@@ -53,7 +51,6 @@
 
             <div class="mb-3">
                 <label class="form-label">Description</label>
-
                 <textarea class="form-control"
                           @bind="currentProgramme.Description"
                           placeholder="Enter programme description">
@@ -102,6 +99,7 @@
                     </thead>
 
                     <tbody>
+
                         @foreach (var programme in programmes)
                         {
                             <tr>
@@ -111,20 +109,19 @@
                                 <td>@programme.Description</td>
 
                                 <td>
-                                    <button type="button"
-                                            class="btn btn-warning btn-sm"
+                                    <button class="btn btn-warning btn-sm"
                                             @onclick="() => EditProgramme(programme)">
                                         Edit
                                     </button>
 
-                                    <button type="button"
-                                            class="btn btn-danger btn-sm ms-1"
+                                    <button class="btn btn-danger btn-sm ms-1"
                                             @onclick="() => DeleteProgramme(programme.ProgrammeId)">
                                         Delete
                                     </button>
                                 </td>
                             </tr>
                         }
+
                     </tbody>
 
                 </table>
@@ -171,13 +168,11 @@
             if (isEditing)
             {
                 await ProgrammeService.UpdateProgrammeAsync(currentProgramme);
-
                 message = "Programme updated successfully!";
             }
             else
             {
                 await ProgrammeService.AddProgrammeAsync(currentProgramme);
-
                 message = "Programme added successfully!";
             }
 
