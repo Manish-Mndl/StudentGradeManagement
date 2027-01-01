@@ -1,0 +1,578 @@
+﻿@page "/marks"
+
+@using StudentGradeManagement.Models
+@using StudentGradeManagement.Services
+@using Microsoft.AspNetCore.Components.Forms
+
+@inject MarkService MarkService
+
+<PageTitle>Marks Management</PageTitle>
+
+<div class="container-fluid py-4">
+
+    <div class="mb-4">
+        <h2>Marks Management</h2>
+        <p class="text-muted mb-0">
+            Record and manage student assessment marks.
+        </p>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(message))
+    {
+        <div class="alert alert-success">@message</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-danger">@errorMessage</div>
+    }
+
+    <!-- Mark entry form -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header">
+            <h5 class="mb-0">
+                @(isEditing ? "Update Student Marks" : "Record Student Marks")
+            </h5>
+        </div>
+
+        <div class="card-body">
+
+            @if (enrollments.Count == 0)
+            {
+                <div class="alert alert-warning">
+                    No eligible enrolments found. Please create an active
+                    enrolment before recording marks.
+                </div>
+            }
+            else if (assessments.Count == 0)
+            {
+                <div class="alert alert-warning">
+                    No assessments found. Please create an assessment first.
+                </div>
+            }
+            else
+            {
+                <EditForm Model="markModel" OnValidSubmit="SaveMarkAsync">
+
+                    <DataAnnotationsValidator />
+                    <ValidationSummary class="text-danger" />
+
+                    <div class="row">
+
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Student Enrolment</label>
+
+                            <InputSelect class="form-select"
+                                         @bind-Value="markModel.EnrollmentId"
+                                         @bind-Value:after="OnEnrollmentChangedAsync"
+                                         disabled="@isEditing">
+
+                                <option value="0">-- Select Student Enrolment --</option>
+
+                                @foreach (var enrollment in enrollments)
+                                {
+                                    <option value="@enrollment.EnrollmentId">
+                                        @enrollment.Student?.StudentNumber -
+                                        @enrollment.Student?.FullName |
+                                        @enrollment.SubjectOffering?.Subject?.SubjectCode
+                                        (@enrollment.SubjectOffering?.Semester?.SemesterName)
+                                    </option>
+                                }
+
+                            </InputSelect>
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Assessment</label>
+
+                            <InputSelect class="form-select"
+                                         @bind-Value="markModel.AssessmentId"
+                                         disabled="@(isEditing || markModel.EnrollmentId <= 0)">
+
+                                <option value="0">-- Select Assessment --</option>
+
+                                @foreach (var assessment in filteredAssessments)
+                                {
+                                    <option value="@assessment.AssessmentId">
+                                        @assessment.AssessmentName
+                                        (@assessment.AssessmentType) -
+                                        Maximum: @assessment.MaximumMarks
+                                    </option>
+                                }
+
+                            </InputSelect>
+
+                            @if (!isEditing && markModel.EnrollmentId > 0 &&
+                                 filteredAssessments.Count == 0)
+                            {
+                                <small class="text-danger">
+                                    No assessments are available for this subject offering.
+                                </small>
+                            }
+                        </div>
+
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Marks Obtained</label>
+
+                            <InputNumber class="form-control"
+                                         @bind-Value="markModel.MarksObtained"
+                                         step="0.01"
+                                         min="0" />
+
+                            @if (selectedAssessment != null)
+                            {
+                                <small class="text-muted">
+                                    Maximum marks: @selectedAssessment.MaximumMarks
+                                </small>
+                            }
+                            else if (isEditing)
+                            {
+                                <small class="text-muted">
+                                    Maximum marks:
+                                    @editingMaximumMarks
+                                </small>
+                            }
+                        </div>
+
+                        <div class="col-md-8 mb-3">
+                            <label class="form-label">Remarks (Optional)</label>
+
+                            <InputText class="form-control"
+                                       @bind-Value="markModel.Remarks"
+                                       placeholder="Enter comments about the student's performance" />
+                        </div>
+
+                    </div>
+
+                    <div class="d-flex gap-2">
+
+                        <button type="submit"
+                                class="btn btn-primary"
+                                disabled="@isSaving">
+
+                            @(isSaving
+                                ? "Saving..."
+                                : isEditing
+                                    ? "Update Marks"
+                                    : "Save Marks")
+
+                        </button>
+
+                        @if (isEditing)
+                        {
+                            <button type="button"
+                                    class="btn btn-secondary"
+                                    @onclick="CancelEdit">
+                                Cancel
+                            </button>
+                        }
+
+                    </div>
+
+                </EditForm>
+            }
+
+        </div>
+    </div>
+
+    <!-- Recorded marks table -->
+    <div class="card shadow-sm">
+
+        <div class="card-header">
+            <div class="row align-items-center">
+
+                <div class="col-md-6">
+                    <h5 class="mb-0">Recorded Student Marks</h5>
+                </div>
+
+                <div class="col-md-6 mt-2 mt-md-0">
+                    <input class="form-control"
+                           placeholder="Search student, subject or assessment..."
+                           @bind="searchTerm"
+                           @bind:event="oninput"
+                           @bind:after="SearchAsync" />
+                </div>
+
+            </div>
+        </div>
+
+        <div class="card-body">
+
+            @if (isLoading)
+            {
+                <p class="text-center text-muted">Loading marks...</p>
+            }
+            else if (marks.Count == 0)
+            {
+                <p class="text-center text-muted py-4">
+                    No marks records found.
+                </p>
+            }
+            else
+            {
+                <div class="table-responsive">
+
+                    <table class="table table-striped table-hover align-middle">
+
+                        <thead class="table-light">
+                            <tr>
+                                <th>Student Number</th>
+                                <th>Student Name</th>
+                                <th>Subject</th>
+                                <th>Assessment</th>
+                                <th>Marks Obtained</th>
+                                <th>Maximum Marks</th>
+                                <th>Percentage</th>
+                                <th>Recorded Date</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            @foreach (var mark in marks)
+                            {
+                                <tr @key="mark.MarkId">
+
+                                    <td>
+                                        <strong>
+                                            @mark.Enrollment?.Student?.StudentNumber
+                                        </strong>
+                                    </td>
+
+                                    <td>
+                                        @mark.Enrollment?.Student?.FullName
+                                    </td>
+
+                                    <td>
+                                        @mark.Enrollment?.SubjectOffering?.Subject?.SubjectCode
+                                    </td>
+
+                                    <td>
+                                        @mark.Assessment?.AssessmentName
+                                    </td>
+
+                                    <td>
+                                        @mark.MarksObtained.ToString("0.##")
+                                    </td>
+
+                                    <td>
+                                        @mark.Assessment?.MaximumMarks.ToString("0.##")
+                                    </td>
+
+                                    <td>
+                                        @if (mark.Assessment?.MaximumMarks > 0)
+                                        {
+                                            @((mark.MarksObtained /
+                                                mark.Assessment.MaximumMarks * 100)
+                                                .ToString("0.##") + "%")
+                                        }
+                                    </td>
+
+                                    <td>
+                                        @mark.RecordedAt.ToString("dd MMM yyyy")
+                                    </td>
+
+                                    <td>
+                                        <div class="d-flex gap-2">
+
+                                            <button class="btn btn-sm btn-warning"
+                                                    @onclick="() => StartEdit(mark)">
+                                                Edit
+                                            </button>
+
+                                            <button class="btn btn-sm btn-danger"
+                                                    @onclick="() => AskDelete(mark)">
+                                                Delete
+                                            </button>
+
+                                        </div>
+                                    </td>
+
+                                </tr>
+                            }
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+                <p class="text-muted mb-0">
+                    Total mark records: @marks.Count
+                </p>
+            }
+
+        </div>
+    </div>
+
+    <!-- Delete confirmation -->
+    @if (markToDelete != null)
+    {
+        <div class="card border-danger mt-3">
+            <div class="card-body">
+
+                <h5 class="text-danger">Confirm Mark Deletion</h5>
+
+                <p>
+                    Delete the marks record for
+                    <strong>@markToDelete.Enrollment?.Student?.FullName</strong>
+                    in
+                    <strong>@markToDelete.Assessment?.AssessmentName</strong>?
+                </p>
+
+                <button class="btn btn-danger me-2"
+                        @onclick="DeleteMarkAsync"
+                        disabled="@isSaving">
+                    Confirm Delete
+                </button>
+
+                <button class="btn btn-secondary"
+                        @onclick="CancelDelete">
+                    Cancel
+                </button>
+
+            </div>
+        </div>
+    }
+
+</div>
+
+@code {
+    // Data displayed in the page.
+    private List<Mark> marks = new();
+    private List<Enrollment> enrollments = new();
+    private List<Assessment> assessments = new();
+    private List<Assessment> filteredAssessments = new();
+
+    // Form and deletion records.
+    private Mark markModel = new();
+    private Mark? markToDelete;
+
+    // Search and feedback.
+    private string searchTerm = string.Empty;
+    private string message = string.Empty;
+    private string errorMessage = string.Empty;
+
+    // Page state.
+    private bool isLoading = true;
+    private bool isSaving;
+    private bool isEditing;
+
+    private decimal editingMaximumMarks;
+
+    private Assessment? selectedAssessment =>
+        filteredAssessments.FirstOrDefault(
+            a => a.AssessmentId == markModel.AssessmentId);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadPageDataAsync();
+    }
+
+    // Load enrolments, assessments and existing marks.
+    private async Task LoadPageDataAsync()
+    {
+        isLoading = true;
+        errorMessage = string.Empty;
+
+        try
+        {
+            enrollments = await MarkService.GetEligibleEnrollmentsAsync();
+            assessments = await MarkService.GetAvailableAssessmentsAsync();
+            marks = await MarkService.GetMarksAsync();
+        }
+        catch (Exception)
+        {
+            errorMessage = "Unable to load marks management data.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    // Show only assessments belonging to the selected offering.
+    private Task OnEnrollmentChangedAsync()
+    {
+        filteredAssessments.Clear();
+        markModel.AssessmentId = 0;
+
+        var selectedEnrollment = enrollments.FirstOrDefault(
+            e => e.EnrollmentId == markModel.EnrollmentId);
+
+        if (selectedEnrollment != null)
+        {
+            filteredAssessments = assessments
+                .Where(a =>
+                    a.OfferingId == selectedEnrollment.OfferingId)
+                .ToList();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    // Add a new mark or update an existing mark.
+    private async Task SaveMarkAsync()
+    {
+        if (isSaving)
+        {
+            return;
+        }
+
+        isSaving = true;
+        ClearFeedback();
+
+        try
+        {
+            if (isEditing)
+            {
+                var result = await MarkService.UpdateMarkAsync(
+                    markModel.MarkId,
+                    markModel.MarksObtained,
+                    markModel.Remarks);
+
+                if (!result.Success)
+                {
+                    errorMessage = result.Error;
+                    return;
+                }
+
+                message = "Student marks updated successfully.";
+            }
+            else
+            {
+                var result = await MarkService.AddMarkAsync(markModel);
+
+                if (!result.Success)
+                {
+                    errorMessage = result.Error;
+                    return;
+                }
+
+                message = "Student marks recorded successfully.";
+            }
+
+            ResetForm();
+            await RefreshMarksAsync();
+        }
+        catch (Exception)
+        {
+            errorMessage = "An error occurred while saving student marks.";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    // Load an existing mark into the editing form.
+    private void StartEdit(Mark mark)
+    {
+        ClearFeedback();
+        markToDelete = null;
+
+        markModel = new Mark
+        {
+            MarkId = mark.MarkId,
+            EnrollmentId = mark.EnrollmentId,
+            AssessmentId = mark.AssessmentId,
+            MarksObtained = mark.MarksObtained,
+            Remarks = mark.Remarks
+        };
+
+        editingMaximumMarks = mark.Assessment?.MaximumMarks ?? 0;
+        isEditing = true;
+    }
+
+    private void CancelEdit()
+    {
+        ResetForm();
+        ClearFeedback();
+    }
+
+    // Reset the mark entry form.
+    private void ResetForm()
+    {
+        markModel = new Mark();
+        filteredAssessments.Clear();
+        editingMaximumMarks = 0;
+        isEditing = false;
+    }
+
+    // Search existing marks.
+    private async Task SearchAsync()
+    {
+        try
+        {
+            errorMessage = string.Empty;
+            marks = await MarkService.SearchMarksAsync(searchTerm);
+        }
+        catch (Exception)
+        {
+            errorMessage = "Unable to search mark records.";
+        }
+    }
+
+    // Refresh records while keeping the current search.
+    private async Task RefreshMarksAsync()
+    {
+        marks = string.IsNullOrWhiteSpace(searchTerm)
+            ? await MarkService.GetMarksAsync()
+            : await MarkService.SearchMarksAsync(searchTerm);
+    }
+
+    private void AskDelete(Mark mark)
+    {
+        ClearFeedback();
+        markToDelete = mark;
+    }
+
+    // Delete a selected mark record.
+    private async Task DeleteMarkAsync()
+    {
+        if (markToDelete == null || isSaving)
+        {
+            return;
+        }
+
+        isSaving = true;
+        ClearFeedback();
+
+        try
+        {
+            bool deleted = await MarkService.DeleteMarkAsync(
+                markToDelete.MarkId);
+
+            if (!deleted)
+            {
+                errorMessage = "The selected mark record could not be found.";
+                return;
+            }
+
+            message = "Mark record deleted successfully.";
+            markToDelete = null;
+
+            await RefreshMarksAsync();
+        }
+        catch (Exception)
+        {
+            errorMessage = "An error occurred while deleting the mark record.";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private void CancelDelete()
+    {
+        markToDelete = null;
+    }
+
+    private void ClearFeedback()
+    {
+        message = string.Empty;
+        errorMessage = string.Empty;
+    }
+}
