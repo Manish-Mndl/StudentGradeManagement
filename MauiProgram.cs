@@ -49,6 +49,12 @@ namespace StudentGradeManagement
 
             builder.Services.AddScoped<SubjectService>();
 
+            builder.Services.AddScoped<SemesterService>();
+
+            builder.Services.AddScoped<SubjectOfferingService>();
+
+            builder.Services.AddScoped<AssessmentService>();
+
 #if DEBUG
             builder.Services.AddBlazorWebViewDeveloperTools();
             builder.Logging.AddDebug();

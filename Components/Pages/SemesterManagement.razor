@@ -1,0 +1,420 @@
+﻿@page "/semesters"
+
+@using StudentGradeManagement.Models
+@using StudentGradeManagement.Services
+@using Microsoft.AspNetCore.Components.Forms
+
+@inject SemesterService SemesterService
+
+<PageTitle>Semester Management</PageTitle>
+
+<div class="container-fluid py-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2>Semester Management</h2>
+            <p class="text-muted mb-0">
+                Create and manage academic semesters.
+            </p>
+        </div>
+
+        <button class="btn btn-primary" @onclick="StartAdd">
+            + Add Semester
+        </button>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(message))
+    {
+        <div class="alert alert-success">@message</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-danger">@errorMessage</div>
+    }
+
+    @if (showForm)
+    {
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    @(isEditing ? "Edit Semester" : "Add New Semester")
+                </h5>
+            </div>
+
+            <div class="card-body">
+                <EditForm Model="semesterModel"
+                          OnValidSubmit="SaveSemesterAsync">
+
+                    <DataAnnotationsValidator />
+                    <ValidationSummary class="text-danger" />
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Semester Name</label>
+                            <InputText class="form-control"
+                                       @bind-Value="semesterModel.SemesterName"
+                                       placeholder="e.g. Semester 1" />
+                            <ValidationMessage For="@(() => semesterModel.SemesterName)" />
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Academic Year</label>
+                            <InputText class="form-control"
+                                       @bind-Value="semesterModel.AcademicYear"
+                                       placeholder="e.g. 2027" />
+                            <ValidationMessage For="@(() => semesterModel.AcademicYear)" />
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Start Date</label>
+                            <InputDate class="form-control"
+                                       @bind-Value="semesterModel.StartDate" />
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">End Date</label>
+                            <InputDate class="form-control"
+                                       @bind-Value="semesterModel.EndDate" />
+                        </div>
+                    </div>
+
+                    <button type="submit"
+                            class="btn btn-success me-2"
+                            disabled="@isSaving">
+                        @(isSaving ? "Saving..." :
+                          isEditing ? "Update Semester" : "Save Semester")
+                    </button>
+
+                    <button type="button"
+                            class="btn btn-secondary"
+                            @onclick="CancelForm"
+                            disabled="@isSaving">
+                        Cancel
+                    </button>
+                </EditForm>
+            </div>
+        </div>
+    }
+
+    <div class="card shadow-sm">
+        <div class="card-header">
+            <div class="row align-items-center">
+                <div class="col-md-6">
+                    <h5 class="mb-0">Semester List</h5>
+                </div>
+
+                <div class="col-md-6 mt-2 mt-md-0">
+                    <input class="form-control"
+                           placeholder="Search semester or academic year..."
+                           @bind="searchTerm"
+                           @bind:event="oninput"
+                           @bind:after="SearchAsync" />
+                </div>
+            </div>
+        </div>
+
+        <div class="card-body">
+            @if (isLoading)
+            {
+                <p class="text-center text-muted">Loading semesters...</p>
+            }
+            else if (semesters.Count == 0)
+            {
+                <p class="text-center text-muted py-4">
+                    No semesters found.
+                </p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Semester</th>
+                                <th>Academic Year</th>
+                                <th>Start Date</th>
+                                <th>End Date</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            @foreach (var semester in semesters)
+                            {
+                                <tr @key="semester.SemesterId">
+                                    <td>@semester.SemesterName</td>
+                                    <td>@semester.AcademicYear</td>
+                                    <td>@semester.StartDate.ToString("dd MMM yyyy")</td>
+                                    <td>@semester.EndDate.ToString("dd MMM yyyy")</td>
+                                    <td>
+                                        <button class="btn btn-sm btn-warning me-1"
+                                                @onclick="() => StartEdit(semester)">
+                                            Edit
+                                        </button>
+
+                                        <button class="btn btn-sm btn-danger"
+                                                @onclick="() => AskDelete(semester)">
+                                            Delete
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <p class="text-muted mb-0">
+                    Total semesters: @semesters.Count
+                </p>
+            }
+        </div>
+    </div>
+
+    @if (semesterToDelete != null)
+    {
+        <div class="card border-danger mt-3">
+            <div class="card-body">
+                <h5 class="text-danger">Confirm Deletion</h5>
+
+                <p>
+                    Delete <strong>@semesterToDelete.SemesterName</strong>
+                    for academic year @semesterToDelete.AcademicYear?
+                </p>
+
+                <p class="text-muted">
+                    Semesters containing subject offerings cannot be deleted.
+                </p>
+
+                <button class="btn btn-danger me-2"
+                        @onclick="DeleteSemesterAsync"
+                        disabled="@isSaving">
+                    Confirm Delete
+                </button>
+
+                <button class="btn btn-secondary"
+                        @onclick="CancelDelete">
+                    Cancel
+                </button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    // Semester records displayed in the table.
+    private List<Semester> semesters = new();
+
+    // Form model for creating and editing semesters.
+    private Semester semesterModel = new();
+
+    private Semester? semesterToDelete;
+
+    private string searchTerm = string.Empty;
+    private string message = string.Empty;
+    private string errorMessage = string.Empty;
+
+    private bool showForm;
+    private bool isEditing;
+    private bool isLoading = true;
+    private bool isSaving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadSemestersAsync();
+    }
+
+    // Loads all semester records from the database.
+    private async Task LoadSemestersAsync()
+    {
+        isLoading = true;
+        errorMessage = string.Empty;
+
+        try
+        {
+            semesters = await SemesterService.GetSemestersAsync();
+        }
+        catch (Exception)
+        {
+            errorMessage = "Unable to load semesters.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    // Searches semesters using the entered search text.
+    private async Task SearchAsync()
+    {
+        try
+        {
+            errorMessage = string.Empty;
+            semesters = await SemesterService.SearchSemestersAsync(searchTerm);
+        }
+        catch (Exception)
+        {
+            errorMessage = "Unable to search semesters.";
+        }
+    }
+
+    // Opens a blank form for creating a semester.
+    private void StartAdd()
+    {
+        ClearFeedback();
+
+        semesterModel = new Semester
+        {
+            StartDate = DateTime.Today,
+            EndDate = DateTime.Today.AddMonths(4)
+        };
+
+        isEditing = false;
+        showForm = true;
+        semesterToDelete = null;
+    }
+
+    // Copies the selected semester into the editing form.
+    private void StartEdit(Semester semester)
+    {
+        ClearFeedback();
+
+        semesterModel = new Semester
+        {
+            SemesterId = semester.SemesterId,
+            SemesterName = semester.SemesterName,
+            AcademicYear = semester.AcademicYear,
+            StartDate = semester.StartDate,
+            EndDate = semester.EndDate
+        };
+
+        isEditing = true;
+        showForm = true;
+        semesterToDelete = null;
+    }
+
+    // Validates and saves a new or existing semester.
+    private async Task SaveSemesterAsync()
+    {
+        if (isSaving)
+        {
+            return;
+        }
+
+        isSaving = true;
+        ClearFeedback();
+
+        try
+        {
+            semesterModel.SemesterName =
+                semesterModel.SemesterName.Trim();
+
+            semesterModel.AcademicYear =
+                semesterModel.AcademicYear.Trim();
+
+            if (semesterModel.EndDate < semesterModel.StartDate)
+            {
+                errorMessage = "End date cannot be earlier than start date.";
+                return;
+            }
+
+            bool saved = isEditing
+                ? await SemesterService.UpdateSemesterAsync(semesterModel)
+                : await SemesterService.AddSemesterAsync(semesterModel);
+
+            if (!saved)
+            {
+                errorMessage =
+                    "The semester could not be saved. Check the dates and ensure this semester and academic year combination is unique.";
+                return;
+            }
+
+            message = isEditing
+                ? "Semester updated successfully."
+                : "Semester added successfully.";
+
+            showForm = false;
+            await RefreshSemestersAsync();
+        }
+        catch (Exception)
+        {
+            errorMessage = "An error occurred while saving the semester.";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    // Refreshes the list while preserving the active search.
+    private async Task RefreshSemestersAsync()
+    {
+        semesters = string.IsNullOrWhiteSpace(searchTerm)
+            ? await SemesterService.GetSemestersAsync()
+            : await SemesterService.SearchSemestersAsync(searchTerm);
+    }
+
+    // Opens the deletion confirmation.
+    private void AskDelete(Semester semester)
+    {
+        ClearFeedback();
+
+        semesterToDelete = semester;
+        showForm = false;
+    }
+
+    // Deletes the selected semester after confirmation.
+    private async Task DeleteSemesterAsync()
+    {
+        if (semesterToDelete == null || isSaving)
+        {
+            return;
+        }
+
+        isSaving = true;
+        ClearFeedback();
+
+        try
+        {
+            bool deleted = await SemesterService.DeleteSemesterAsync(
+                semesterToDelete.SemesterId);
+
+            if (!deleted)
+            {
+                errorMessage =
+                    "This semester cannot be deleted because it contains subject offerings or no longer exists.";
+                return;
+            }
+
+            message = "Semester deleted successfully.";
+            semesterToDelete = null;
+
+            await RefreshSemestersAsync();
+        }
+        catch (Exception)
+        {
+            errorMessage = "An error occurred while deleting the semester.";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private void CancelForm()
+    {
+        showForm = false;
+        semesterModel = new Semester();
+    }
+
+    private void CancelDelete()
+    {
+        semesterToDelete = null;
+    }
+
+    private void ClearFeedback()
+    {
+        message = string.Empty;
+        errorMessage = string.Empty;
+    }
+}
