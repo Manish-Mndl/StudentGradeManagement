@@ -94,3 +94,47 @@ h1:focus {
 .flex-column, .navbar-brand {
     padding-left: env(safe-area-inset-left, 0px);
 }
+
+/* Light theme */
+body.light-theme {
+    background-color: #ffffff;
+    color: #212529;
+}
+
+/* Dark theme */
+body.dark-theme {
+    background-color: #121212;
+    color: #f5f5f5;
+}
+
+    /* Dark theme cards */
+    body.dark-theme .card {
+        background-color: #1e1e1e;
+        color: #f5f5f5;
+        border-color: #444;
+    }
+
+    /* Dark theme tables */
+    body.dark-theme .table {
+        color: #f5f5f5;
+        border-color: #444;
+    }
+
+    /* Dark theme form controls */
+    body.dark-theme .form-control,
+    body.dark-theme .form-select {
+        background-color: #2b2b2b;
+        color: #ffffff;
+        border-color: #555;
+    }
+
+    /* Dark theme headings and paragraphs */
+    body.dark-theme h1,
+    body.dark-theme h2,
+    body.dark-theme h3,
+    body.dark-theme h4,
+    body.dark-theme h5,
+    body.dark-theme p,
+    body.dark-theme label {
+        color: #f5f5f5;
+    }

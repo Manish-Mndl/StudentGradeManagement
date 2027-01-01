@@ -1,0 +1,77 @@
+﻿@page "/dashboard"
+@using StudentGradeManagement.Models
+@using StudentGradeManagement.Services
+@inject DashboardService DashboardService
+
+<PageTitle>Dashboard</PageTitle>
+
+<h3 class="mb-4">Student Grade Management Dashboard</h3>
+
+@if (summary == null)
+{
+    <p>Loading dashboard...</p>
+}
+else
+{
+    <div class="row g-3">
+
+        <div class="col-md-4">
+            <div class="card shadow-sm p-3">
+                <h6>Total Students</h6>
+                <h2>@summary.TotalStudents</h2>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card shadow-sm p-3">
+                <h6>Total Programmes</h6>
+                <h2>@summary.TotalProgrammes</h2>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card shadow-sm p-3">
+                <h6>Total Subjects</h6>
+                <h2>@summary.TotalSubjects</h2>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card shadow-sm p-3">
+                <h6>Total Semesters</h6>
+                <h2>@summary.TotalSemesters</h2>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card shadow-sm p-3">
+                <h6>Total Enrollments</h6>
+                <h2>@summary.TotalEnrollments</h2>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card shadow-sm p-3">
+                <h6>Total Assessments</h6>
+                <h2>@summary.TotalAssessments</h2>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card shadow-sm p-3">
+                <h6>Total Marks Recorded</h6>
+                <h2>@summary.TotalMarks</h2>
+            </div>
+        </div>
+
+    </div>
+}
+
+@code {
+    private DashboardSummary? summary;
+
+    protected override async Task OnInitializedAsync()
+    {
+        summary = await DashboardService.GetDashboardSummaryAsync();
+    }
+}
