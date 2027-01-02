@@ -5,6 +5,10 @@ using StudentGradeManagement.Models;
 
 namespace StudentGradeManagement.Services;
 
+/// <summary>
+/// Calculates student subject results, grades, GPA and CGPA
+/// using assessment weightings and the programme grading scheme.
+/// </summary>
 public class GradeCalculationService
 {
     private readonly ApplicationDbContext _context;
@@ -14,30 +18,77 @@ public class GradeCalculationService
         _context = context;
     }
 
-    // Calculate subject results for one student.
+    /// <summary>
+    /// Calculates weighted subject results for a student.
+    /// Results remain pending until all assessments have valid marks
+    /// and the assessment weightings total exactly 100%.
+    /// </summary>
     public async Task<List<SubjectResult>> GetStudentResultsAsync(
         int studentId)
     {
+        if (studentId <= 0)
+            return new List<SubjectResult>();
+
         var student = await _context.Students
+            .AsNoTracking()
             .FirstOrDefaultAsync(s => s.StudentId == studentId);
 
         if (student == null)
             return new List<SubjectResult>();
 
         var gradingScheme = await _context.GradingSchemes
+            .AsNoTracking()
             .Include(g => g.GradeBoundaries)
             .FirstOrDefaultAsync(g => g.ProgrammeId == student.ProgrammeId);
 
         var enrollments = await _context.Enrollments
-            .Include(e => e.Student)
+            .AsNoTracking()
             .Include(e => e.SubjectOffering!)
                 .ThenInclude(o => o.Subject)
             .Include(e => e.SubjectOffering!)
                 .ThenInclude(o => o.Semester)
-            .Where(e => e.StudentId == studentId &&
-                        e.Status != "Inactive")
+            .Where(e =>
+                e.StudentId == studentId &&
+                e.Status != "Inactive")
             .OrderBy(e => e.SubjectOffering!.Semester!.StartDate)
             .ToListAsync();
+
+        if (enrollments.Count == 0)
+            return new List<SubjectResult>();
+
+        var offeringIds = enrollments
+            .Select(e => e.OfferingId)
+            .Distinct()
+            .ToList();
+
+        var enrollmentIds = enrollments
+            .Select(e => e.EnrollmentId)
+            .ToList();
+
+        // Retrieve all relevant assessments in one database query.
+        var assessments = await _context.Assessments
+            .AsNoTracking()
+            .Where(a => offeringIds.Contains(a.OfferingId))
+            .OrderBy(a => a.AssessmentId)
+            .ToListAsync();
+
+        // Retrieve all relevant marks in one database query.
+        var marks = await _context.Marks
+            .AsNoTracking()
+            .Where(m => enrollmentIds.Contains(m.EnrollmentId))
+            .ToListAsync();
+
+        var assessmentsByOffering = assessments
+            .GroupBy(a => a.OfferingId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        var marksByEnrollment = marks
+            .GroupBy(m => m.EnrollmentId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        var boundaries = gradingScheme?.GradeBoundaries
+            .OrderByDescending(b => b.MinimumPercentage)
+            .ToList();
 
         var results = new List<SubjectResult>();
 
@@ -48,38 +99,42 @@ public class GradeCalculationService
             if (offering?.Subject == null || offering.Semester == null)
                 continue;
 
-            var assessments = await _context.Assessments
-                .Where(a => a.OfferingId == enrollment.OfferingId)
-                .OrderBy(a => a.AssessmentId)
-                .ToListAsync();
+            assessmentsByOffering.TryGetValue(
+                enrollment.OfferingId, out var offeringAssessments);
 
-            var marks = await _context.Marks
-                .Where(m => m.EnrollmentId == enrollment.EnrollmentId)
-                .ToListAsync();
+            marksByEnrollment.TryGetValue(
+                enrollment.EnrollmentId, out var enrollmentMarks);
 
-            decimal totalWeighting = assessments.Sum(a => a.Weighting);
+            offeringAssessments ??= new List<Assessment>();
+            enrollmentMarks ??= new List<Mark>();
 
-            bool hasAssessments = assessments.Count > 0;
+            decimal totalWeighting = offeringAssessments.Sum(a => a.Weighting);
+
+            bool hasAssessments = offeringAssessments.Count > 0;
 
             bool validWeighting =
-                totalWeighting == 100m;
+                hasAssessments && totalWeighting == 100m;
 
-            bool allMarksEntered = hasAssessments &&
-                assessments.All(a =>
-                    marks.Any(m => m.AssessmentId == a.AssessmentId));
+            bool allMarksEntered = validWeighting &&
+                offeringAssessments.All(a =>
+                    enrollmentMarks.Any(m =>
+                        m.AssessmentId == a.AssessmentId));
 
             bool complete = validWeighting && allMarksEntered;
 
-            decimal percentage = 0;
+            decimal percentage = 0m;
 
             if (complete)
             {
-                foreach (var assessment in assessments)
+                foreach (var assessment in offeringAssessments)
                 {
-                    var mark = marks.First(m =>
+                    var mark = enrollmentMarks.FirstOrDefault(m =>
                         m.AssessmentId == assessment.AssessmentId);
 
-                    if (assessment.MaximumMarks <= 0)
+                    if (mark == null ||
+                        assessment.MaximumMarks <= 0 ||
+                        mark.MarksObtained < 0 ||
+                        mark.MarksObtained > assessment.MaximumMarks)
                     {
                         complete = false;
                         break;
@@ -100,28 +155,30 @@ public class GradeCalculationService
             percentage = Math.Round(percentage, 2);
 
             string grade = "Pending";
-            decimal gradePoint = 0;
+            decimal gradePoint = 0m;
 
-            if (complete && gradingScheme != null)
+            if (complete)
             {
-                var boundary = gradingScheme.GradeBoundaries
-                    .FirstOrDefault(b =>
-                        percentage >= b.MinimumPercentage &&
-                        percentage <= b.MaximumPercentage);
-
-                if (boundary != null)
+                if (boundaries == null || boundaries.Count == 0)
                 {
-                    grade = boundary.Grade;
-                    gradePoint = boundary.GradePoint;
+                    grade = "No grading scheme";
                 }
                 else
                 {
-                    grade = "Unclassified";
+                    var boundary = boundaries.FirstOrDefault(b =>
+                        percentage >= b.MinimumPercentage &&
+                        percentage <= b.MaximumPercentage);
+
+                    if (boundary != null)
+                    {
+                        grade = boundary.Grade;
+                        gradePoint = boundary.GradePoint;
+                    }
+                    else
+                    {
+                        grade = "Unclassified";
+                    }
                 }
-            }
-            else if (complete)
-            {
-                grade = "No grading scheme";
             }
 
             results.Add(new SubjectResult
@@ -146,12 +203,19 @@ public class GradeCalculationService
         return results;
     }
 
-    // Calculate semester GPA and cumulative CGPA.
+    /// <summary>
+    /// Calculates semester GPA and overall cumulative GPA.
+    /// GPA is weighted by subject credit values.
+    /// </summary>
     public async Task<GpaResult> GetGpaAsync(
         int studentId,
         int? semesterId = null)
     {
+        if (studentId <= 0)
+            throw new InvalidOperationException("Invalid student ID.");
+
         var student = await _context.Students
+            .AsNoTracking()
             .FirstOrDefaultAsync(s => s.StudentId == studentId);
 
         if (student == null)
@@ -163,31 +227,48 @@ public class GradeCalculationService
             .Where(r => r.IsComplete && r.CreditValue > 0)
             .ToList();
 
+        var semesterIds = completedResults
+            .Select(r => r.EnrollmentId)
+            .ToList();
+
+        var enrollmentSemesters = await _context.Enrollments
+            .AsNoTracking()
+            .Where(e => semesterIds.Contains(e.EnrollmentId))
+            .Select(e => new
+            {
+                e.EnrollmentId,
+                e.SubjectOffering!.SemesterId
+            })
+            .ToDictionaryAsync(e => e.EnrollmentId, e => e.SemesterId);
+
         var semesterResults = semesterId.HasValue
-            ? completedResults.Where(r =>
-                _context.Enrollments
-                    .Any(e => e.EnrollmentId == r.EnrollmentId &&
-                        e.SubjectOffering!.SemesterId == semesterId.Value))
+            ? completedResults
+                .Where(r =>
+                    enrollmentSemesters.TryGetValue(
+                        r.EnrollmentId, out var resultSemesterId) &&
+                    resultSemesterId == semesterId.Value)
                 .ToList()
             : completedResults;
 
-        decimal semesterCredits = semesterResults.Sum(r => r.CreditValue);
+        decimal semesterCredits =
+            semesterResults.Sum(r => r.CreditValue);
 
-        decimal semesterPoints = semesterResults.Sum(r =>
-            r.GradePoint * r.CreditValue);
+        decimal semesterPoints =
+            semesterResults.Sum(r => r.GradePoint * r.CreditValue);
 
         decimal gpa = semesterCredits > 0
             ? semesterPoints / semesterCredits
-            : 0;
+            : 0m;
 
-        decimal totalCredits = completedResults.Sum(r => r.CreditValue);
+        decimal totalCredits =
+            completedResults.Sum(r => r.CreditValue);
 
-        decimal totalPoints = completedResults.Sum(r =>
-            r.GradePoint * r.CreditValue);
+        decimal totalPoints =
+            completedResults.Sum(r => r.GradePoint * r.CreditValue);
 
         decimal cgpa = totalCredits > 0
             ? totalPoints / totalCredits
-            : 0;
+            : 0m;
 
         string semesterName = "All Semesters";
         string academicYear = string.Empty;
@@ -195,7 +276,9 @@ public class GradeCalculationService
         if (semesterId.HasValue)
         {
             var semester = await _context.Semesters
-                .FirstOrDefaultAsync(s => s.SemesterId == semesterId.Value);
+                .AsNoTracking()
+                .FirstOrDefaultAsync(s =>
+                    s.SemesterId == semesterId.Value);
 
             if (semester != null)
             {
@@ -216,23 +299,27 @@ public class GradeCalculationService
             TotalCredits = (int)totalCredits,
             CompletedSubjects = semesterResults.Count
         };
-   
     }
 
-    // Get students for the results page.
+    /// <summary>
+    /// Retrieves students for academic results pages.
+    /// </summary>
     public async Task<List<Student>> GetStudentsAsync()
     {
         return await _context.Students
+            .AsNoTracking()
             .OrderBy(s => s.FullName)
             .ToListAsync();
     }
 
-    // Get semesters for the results page.
+    /// <summary>
+    /// Retrieves semesters for academic results pages.
+    /// </summary>
     public async Task<List<Semester>> GetSemestersAsync()
     {
         return await _context.Semesters
+            .AsNoTracking()
             .OrderByDescending(s => s.StartDate)
             .ToListAsync();
     }
-
 }

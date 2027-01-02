@@ -6,7 +6,7 @@ using StudentGradeManagement.Models;
 namespace StudentGradeManagement.Services;
 
 /// <summary>
-/// Manages student marks and validates marks against assessments
+/// Manages student marks and validates them against assessments
 /// and the student's subject enrolment.
 /// </summary>
 public class MarkService
@@ -18,9 +18,6 @@ public class MarkService
         _context = context;
     }
 
-    /// <summary>
-    /// Retrieves marks with student, subject and assessment details.
-    /// </summary>
     public async Task<List<Mark>> GetMarksAsync()
     {
         return await _context.Marks
@@ -39,10 +36,6 @@ public class MarkService
             .ToListAsync();
     }
 
-    /// <summary>
-    /// Retrieves enrolments that can be used to record marks.
-    /// Inactive enrolments are excluded.
-    /// </summary>
     public async Task<List<Enrollment>> GetEligibleEnrollmentsAsync()
     {
         return await _context.Enrollments
@@ -57,9 +50,6 @@ public class MarkService
             .ToListAsync();
     }
 
-    /// <summary>
-    /// Retrieves assessments with their subject offering details.
-    /// </summary>
     public async Task<List<Assessment>> GetAvailableAssessmentsAsync()
     {
         return await _context.Assessments
@@ -73,15 +63,10 @@ public class MarkService
             .ToListAsync();
     }
 
-    /// <summary>
-    /// Searches marks by student, subject or assessment details.
-    /// </summary>
     public async Task<List<Mark>> SearchMarksAsync(string searchTerm)
     {
         if (string.IsNullOrWhiteSpace(searchTerm))
-        {
             return await GetMarksAsync();
-        }
 
         searchTerm = searchTerm.Trim();
 
@@ -104,66 +89,50 @@ public class MarkService
                 m.Assessment!.AssessmentName.Contains(searchTerm) ||
                 m.Assessment.AssessmentType.Contains(searchTerm))
             .OrderBy(m => m.Enrollment!.Student!.FullName)
+            .ThenBy(m => m.Assessment!.AssessmentName)
             .ToListAsync();
     }
 
-    /// <summary>
-    /// Records marks after validating the enrolment, assessment,
-    /// subject offering and maximum marks.
-    /// </summary>
     public async Task<(bool Success, string Error)> AddMarkAsync(Mark mark)
     {
+        if (mark == null)
+            return (false, "Invalid mark record.");
+
         if (mark.EnrollmentId <= 0 || mark.AssessmentId <= 0)
-        {
             return (false, "Please select a student enrolment and assessment.");
-        }
 
         var enrollment = await _context.Enrollments
             .FirstOrDefaultAsync(e => e.EnrollmentId == mark.EnrollmentId);
 
         if (enrollment == null)
-        {
             return (false, "The selected enrolment could not be found.");
-        }
 
-        if (enrollment.Status == "Inactive")
-        {
+        if (string.Equals(enrollment.Status, "Inactive",
+            StringComparison.OrdinalIgnoreCase))
             return (false, "Marks cannot be recorded for an inactive enrolment.");
-        }
 
         var assessment = await _context.Assessments
             .FirstOrDefaultAsync(a => a.AssessmentId == mark.AssessmentId);
 
         if (assessment == null)
-        {
             return (false, "The selected assessment could not be found.");
-        }
 
-        // A student can only receive marks for an assessment
-        // belonging to the subject offering they are enrolled in.
         if (assessment.OfferingId != enrollment.OfferingId)
-        {
-            return (false,
-                "This assessment does not belong to the student's enrolled subject.");
-        }
+            return (false, "This assessment does not belong to the student's enrolled subject.");
+
+        if (assessment.MaximumMarks <= 0)
+            return (false, "The assessment has an invalid maximum marks value.");
 
         if (mark.MarksObtained < 0 ||
             mark.MarksObtained > assessment.MaximumMarks)
-        {
-            return (false,
-                $"Marks must be between 0 and {assessment.MaximumMarks}.");
-        }
+            return (false, $"Marks must be between 0 and {assessment.MaximumMarks}.");
 
-        bool duplicateExists = await _context.Marks
-            .AnyAsync(m =>
-                m.EnrollmentId == mark.EnrollmentId &&
-                m.AssessmentId == mark.AssessmentId);
+        bool duplicateExists = await _context.Marks.AnyAsync(m =>
+            m.EnrollmentId == mark.EnrollmentId &&
+            m.AssessmentId == mark.AssessmentId);
 
         if (duplicateExists)
-        {
-            return (false,
-                "Marks have already been recorded for this student and assessment.");
-        }
+            return (false, "Marks have already been recorded for this student and assessment.");
 
         var newMark = new Mark
         {
@@ -180,31 +149,31 @@ public class MarkService
         return (true, string.Empty);
     }
 
-    /// <summary>
-    /// Updates an existing mark after validating its maximum value.
-    /// The student and assessment assignments cannot be changed here.
-    /// </summary>
     public async Task<(bool Success, string Error)> UpdateMarkAsync(
         int markId,
         decimal marksObtained,
         string? remarks)
     {
+        if (markId <= 0)
+            return (false, "Invalid mark record.");
+
         var existing = await _context.Marks
             .Include(m => m.Assessment)
             .FirstOrDefaultAsync(m => m.MarkId == markId);
 
         if (existing == null)
-        {
             return (false, "Mark record was not found.");
-        }
 
-        decimal maximumMarks = existing.Assessment!.MaximumMarks;
+        if (existing.Assessment == null)
+            return (false, "The related assessment could not be found.");
+
+        decimal maximumMarks = existing.Assessment.MaximumMarks;
+
+        if (maximumMarks <= 0)
+            return (false, "The assessment has an invalid maximum marks value.");
 
         if (marksObtained < 0 || marksObtained > maximumMarks)
-        {
-            return (false,
-                $"Marks must be between 0 and {maximumMarks}.");
-        }
+            return (false, $"Marks must be between 0 and {maximumMarks}.");
 
         existing.MarksObtained = marksObtained;
         existing.Remarks = remarks?.Trim();
@@ -215,18 +184,16 @@ public class MarkService
         return (true, string.Empty);
     }
 
-    /// <summary>
-    /// Deletes a selected mark record.
-    /// </summary>
     public async Task<bool> DeleteMarkAsync(int markId)
     {
+        if (markId <= 0)
+            return false;
+
         var mark = await _context.Marks
             .FirstOrDefaultAsync(m => m.MarkId == markId);
 
         if (mark == null)
-        {
             return false;
-        }
 
         _context.Marks.Remove(mark);
         await _context.SaveChangesAsync();

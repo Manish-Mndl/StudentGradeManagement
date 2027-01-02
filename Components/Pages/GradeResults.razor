@@ -1,30 +1,34 @@
-﻿
-@page "/grade-results"
+﻿@page "/grade-results"
 @using Microsoft.AspNetCore.Authorization
 @attribute [Authorize]
 @using StudentGradeManagement.Models
 @using StudentGradeManagement.Services
+
 @inject GradeCalculationService GradeService
 
-<PageTitle>Grade Results</PageTitle>
+<PageTitle>Academic Records</PageTitle>
 
-<div class="container mt-4">
+<div class="container-fluid py-4">
 
-    <h3>Student Grade Results</h3>
-
-    <p class="text-muted">
-        View calculated subject grades, semester GPA and cumulative GPA.
-    </p>
+    <div class="mb-4">
+        <h2>Academic Records</h2>
+        <p class="text-muted">
+            View student academic history, semester results, grades, GPA and CGPA.
+        </p>
+    </div>
 
     @if (!string.IsNullOrWhiteSpace(message))
     {
-        <div class="alert alert-info">
-            @message
-        </div>
+        <div class="alert alert-info">@message</div>
     }
 
-    <!-- Student and Semester Selection -->
-    <div class="card mb-4">
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-danger">@errorMessage</div>
+    }
+
+    <!-- Student and semester selection -->
+    <div class="card shadow-sm mb-4">
         <div class="card-header">
             <strong>Select Student and Semester</strong>
         </div>
@@ -34,9 +38,8 @@
 
                 <div class="col-md-5 mb-3">
                     <label class="form-label">Student</label>
-
                     <select class="form-select" @bind="selectedStudentId">
-                        <option value="0">Select Student</option>
+                        <option value="0">-- Select Student --</option>
 
                         @foreach (var student in students)
                         {
@@ -49,7 +52,6 @@
 
                 <div class="col-md-5 mb-3">
                     <label class="form-label">Semester</label>
-
                     <select class="form-select" @bind="selectedSemesterId">
                         <option value="">All Semesters</option>
 
@@ -64,8 +66,9 @@
 
                 <div class="col-md-2 mb-3 d-flex align-items-end">
                     <button class="btn btn-primary w-100"
-                            @onclick="LoadResults">
-                        View Results
+                            @onclick="LoadResultsAsync"
+                            disabled="@isLoading">
+                        @(isLoading ? "Loading..." : "View Results")
                     </button>
                 </div>
 
@@ -73,13 +76,20 @@
         </div>
     </div>
 
-    <!-- Grade Summary -->
-    @if (hasSearched && gpaResult != null)
+    @if (isLoading)
     {
+        <div class="text-center py-4">
+            <div class="spinner-border text-primary" role="status"></div>
+            <p class="text-muted mt-2">Loading academic records...</p>
+        </div>
+    }
+    else if (hasSearched && gpaResult != null)
+    {
+        <!-- GPA summary -->
         <div class="row mb-4">
 
             <div class="col-md-4 mb-3">
-                <div class="card text-center h-100">
+                <div class="card shadow-sm h-100 text-center">
                     <div class="card-body">
                         <h6 class="text-muted">Semester GPA</h6>
                         <h2 class="text-primary">
@@ -91,7 +101,7 @@
             </div>
 
             <div class="col-md-4 mb-3">
-                <div class="card text-center h-100">
+                <div class="card shadow-sm h-100 text-center">
                     <div class="card-body">
                         <h6 class="text-muted">Overall CGPA</h6>
                         <h2 class="text-success">
@@ -103,13 +113,12 @@
             </div>
 
             <div class="col-md-4 mb-3">
-                <div class="card text-center h-100">
+                <div class="card shadow-sm h-100 text-center">
                     <div class="card-body">
                         <h6 class="text-muted">Completed Subjects</h6>
                         <h2>@gpaResult.CompletedSubjects</h2>
                         <small>
-                            Credits completed overall:
-                            @gpaResult.TotalCredits
+                            Total completed credits: @gpaResult.TotalCredits
                         </small>
                     </div>
                 </div>
@@ -117,40 +126,73 @@
 
         </div>
 
-        <!-- Subject Results Table -->
-        <div class="card mb-4">
+        <!-- Academic history -->
+        <div class="card shadow-sm">
 
             <div class="card-header">
-                <strong>Subject-wise Results</strong>
+                <strong>Student Academic History</strong>
             </div>
 
             <div class="card-body">
 
+                <div class="row mb-3">
+
+                    <div class="col-md-5 mb-2">
+                        <label class="form-label">Search records</label>
+                        <input class="form-control"
+                               placeholder="Search subject, code or grade..."
+                               @bind="searchTerm"
+                               @bind:event="oninput"
+                               @bind:after="ApplyFilters" />
+                    </div>
+
+                    <div class="col-md-3 mb-2">
+                        <label class="form-label">Grade</label>
+                        <select class="form-select"
+                                @bind="selectedGrade"
+                                @bind:after="ApplyFilters">
+                            <option value="">All Grades</option>
+
+                            @foreach (var grade in AvailableGrades)
+                            {
+                                <option value="@grade">@grade</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="col-md-4 mb-2">
+                        <label class="form-label">Result Status</label>
+                        <select class="form-select"
+                                @bind="selectedStatus"
+                                @bind:after="ApplyFilters">
+                            <option value="">All Statuses</option>
+                            <option value="Completed">Completed</option>
+                            <option value="Pending">Pending</option>
+                        </select>
+                    </div>
+
+                </div>
+
                 @if (displayedResults.Count == 0)
                 {
                     <div class="alert alert-warning">
-                        No enrolments or results found for this selection.
+                        No academic records match your selected filters.
                     </div>
                 }
                 else
                 {
-                    <!-- Page Size -->
                     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
 
                         <div>
-                            <label class="form-label me-2">
-                                Records per page:
-                            </label>
+                            <label class="form-label me-2">Records per page:</label>
 
                             <select class="form-select d-inline-block"
-                                    style="width: auto;"
+                                    style="width:auto"
                                     value="@pageSize"
                                     @onchange="ChangePageSize">
-
                                 <option value="5">5</option>
                                 <option value="10">10</option>
                                 <option value="20">20</option>
-
                             </select>
                         </div>
 
@@ -163,9 +205,9 @@
 
                     <div class="table-responsive">
 
-                        <table class="table table-bordered table-striped">
+                        <table class="table table-bordered table-striped table-hover align-middle">
 
-                            <thead>
+                            <thead class="table-light">
                                 <tr>
                                     <th>Subject Code</th>
                                     <th>Subject Name</th>
@@ -179,68 +221,57 @@
                             </thead>
 
                             <tbody>
-
                                 @foreach (var result in PagedResults)
                                 {
-                                    <tr>
+                                    <tr @key="result.EnrollmentId">
                                         <td>@result.SubjectCode</td>
                                         <td>@result.SubjectName</td>
-
                                         <td>
                                             @result.SemesterName
                                             (@result.AcademicYear)
                                         </td>
-
                                         <td>@result.CreditValue</td>
-
                                         <td>
                                             @(result.IsComplete
                                                 ? $"{result.FinalPercentage:0.00}%"
                                                 : "Pending")
                                         </td>
-
                                         <td>@result.Grade</td>
-
                                         <td>
                                             @(result.IsComplete
                                                 ? result.GradePoint.ToString("0.00")
                                                 : "-")
                                         </td>
-
                                         <td>
                                             @if (result.IsComplete)
                                             {
-                                                <span class="badge bg-success">
-                                                    Completed
-                                                </span>
+                                                <span class="badge bg-success">Completed</span>
                                             }
                                             else
                                             {
-                                                <span class="badge bg-warning text-dark">
-                                                    Pending
-                                                </span>
+                                                <span class="badge bg-warning text-dark">Pending</span>
                                             }
                                         </td>
                                     </tr>
                                 }
-
                             </tbody>
 
                         </table>
-
                     </div>
 
                     <!-- Pagination -->
                     <div class="d-flex justify-content-center align-items-center flex-wrap gap-2 mt-3">
 
                         <button class="btn btn-outline-primary"
-                                disabled="@(currentPage == 1)"
+                                disabled="@(currentPage <= 1)"
                                 @onclick="PreviousPage">
                             Previous
                         </button>
 
-                        @foreach (var pageNumber in Enumerable.Range(1, TotalPages))
+                        @for (int page = 1; page <= TotalPages; page++)
                         {
+                            int pageNumber = page;
+
                             <button class="btn @(currentPage == pageNumber ? "btn-primary" : "btn-outline-primary")"
                                     @onclick="() => GoToPage(pageNumber)">
                                 @pageNumber
@@ -263,28 +294,26 @@
 </div>
 
 @code {
-
     private List<Student> students = new();
-
     private List<Semester> semesters = new();
-
     private List<SubjectResult> allResults = new();
-
     private List<SubjectResult> displayedResults = new();
 
     private int selectedStudentId;
-
     private int? selectedSemesterId;
 
     private GpaResult? gpaResult;
 
     private bool hasSearched;
+    private bool isLoading;
 
     private string message = string.Empty;
+    private string errorMessage = string.Empty;
+    private string searchTerm = string.Empty;
+    private string selectedGrade = string.Empty;
+    private string selectedStatus = string.Empty;
 
-    // Pagination variables
     private int currentPage = 1;
-
     private int pageSize = 5;
 
     private int TotalPages =>
@@ -300,30 +329,50 @@
     private int ShowingFrom =>
         displayedResults.Count == 0
             ? 0
-            : ((currentPage - 1) * pageSize) + 1;
+            : (currentPage - 1) * pageSize + 1;
 
     private int ShowingTo =>
         Math.Min(currentPage * pageSize, displayedResults.Count);
 
+    private List<string> AvailableGrades =>
+        allResults
+            .Where(r => r.IsComplete)
+            .Select(r => r.Grade)
+            .Where(g => !string.IsNullOrWhiteSpace(g))
+            .Distinct()
+            .OrderBy(g => g)
+            .ToList();
+
     protected override async Task OnInitializedAsync()
     {
-        students = await GradeService.GetStudentsAsync();
+        isLoading = true;
 
-        semesters = await GradeService.GetSemestersAsync();
+        try
+        {
+            students = await GradeService.GetStudentsAsync();
+            semesters = await GradeService.GetSemestersAsync();
+        }
+        catch (Exception)
+        {
+            errorMessage = "Unable to load students and semesters.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
     }
 
-    private async Task LoadResults()
+    private async Task LoadResultsAsync()
     {
         message = string.Empty;
-
+        errorMessage = string.Empty;
         hasSearched = false;
-
         gpaResult = null;
-
-        displayedResults.Clear();
-
         allResults.Clear();
-
+        displayedResults.Clear();
+        searchTerm = string.Empty;
+        selectedGrade = string.Empty;
+        selectedStatus = string.Empty;
         currentPage = 1;
 
         if (selectedStudentId <= 0)
@@ -332,67 +381,120 @@
             return;
         }
 
-        allResults = await GradeService.GetStudentResultsAsync(
-            selectedStudentId);
+        isLoading = true;
+
+        try
+        {
+            allResults = await GradeService.GetStudentResultsAsync(
+                selectedStudentId);
+
+            if (selectedSemesterId.HasValue)
+            {
+                var semester = semesters.FirstOrDefault(s =>
+                    s.SemesterId == selectedSemesterId.Value);
+
+                if (semester == null)
+                {
+                    message = "The selected semester could not be found.";
+                    return;
+                }
+
+                displayedResults = allResults
+                    .Where(r =>
+                        r.SemesterName == semester.SemesterName &&
+                        r.AcademicYear == semester.AcademicYear)
+                    .ToList();
+            }
+            else
+            {
+                displayedResults = allResults.ToList();
+            }
+
+            gpaResult = await GradeService.GetGpaAsync(
+                selectedStudentId,
+                selectedSemesterId);
+
+            hasSearched = true;
+
+            if (allResults.Count == 0)
+                message = "No academic enrolment records were found for this student.";
+        }
+        catch (Exception)
+        {
+            errorMessage = "Unable to calculate academic results. Please try again.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void ApplyFilters()
+    {
+        IEnumerable<SubjectResult> query = allResults;
 
         if (selectedSemesterId.HasValue)
         {
-            var selectedSemester = semesters.FirstOrDefault(s =>
+            var semester = semesters.FirstOrDefault(s =>
                 s.SemesterId == selectedSemesterId.Value);
 
-            displayedResults = selectedSemester == null
-                ? new List<SubjectResult>()
-                : allResults.Where(r =>
-                    r.SemesterName == selectedSemester.SemesterName &&
-                    r.AcademicYear == selectedSemester.AcademicYear)
-                    .ToList();
+            if (semester != null)
+            {
+                query = query.Where(r =>
+                    r.SemesterName == semester.SemesterName &&
+                    r.AcademicYear == semester.AcademicYear);
+            }
         }
-        else
+
+        if (!string.IsNullOrWhiteSpace(searchTerm))
         {
-            displayedResults = allResults;
+            string term = searchTerm.Trim();
+
+            query = query.Where(r =>
+                r.SubjectCode.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                r.SubjectName.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                r.Grade.Contains(term, StringComparison.OrdinalIgnoreCase));
         }
 
-        gpaResult = await GradeService.GetGpaAsync(
-            selectedStudentId,
-            selectedSemesterId);
+        if (!string.IsNullOrWhiteSpace(selectedGrade))
+        {
+            query = query.Where(r => r.Grade == selectedGrade);
+        }
 
-        hasSearched = true;
+        if (!string.IsNullOrWhiteSpace(selectedStatus))
+        {
+            query = query.Where(r => r.Status == selectedStatus);
+        }
+
+        displayedResults = query.ToList();
+        currentPage = 1;
     }
 
-    // Change records per page
     private void ChangePageSize(ChangeEventArgs e)
     {
-        if (int.TryParse(e.Value?.ToString(), out int newSize))
+        if (int.TryParse(e.Value?.ToString(), out int newSize) &&
+            newSize > 0)
         {
             pageSize = newSize;
             currentPage = 1;
         }
     }
 
-    // Go to previous page
     private void PreviousPage()
     {
         if (currentPage > 1)
-        {
             currentPage--;
-        }
     }
 
-    // Go to next page
     private void NextPage()
     {
         if (currentPage < TotalPages)
-        {
             currentPage++;
-        }
     }
 
-    // Go to selected page
     private void GoToPage(int page)
     {
         if (page >= 1 && page <= TotalPages)
-        {
             currentPage = page;
-        }
     }
 }
