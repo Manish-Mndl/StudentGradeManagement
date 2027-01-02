@@ -26,7 +26,6 @@
     }
     else
     {
-        <!-- CLASS PERFORMANCE -->
         <div class="card mb-4">
             <div class="card-header">
                 <strong>Class Performance Overview</strong>
@@ -44,7 +43,7 @@
                     <div class="col-md-3 mb-3">
                         <div class="card text-center h-100">
                             <div class="card-body">
-                                <h6 class="text-muted">Passed</h6>
+                                <h6 class="text-muted">Passed Subjects</h6>
                                 <h2 class="text-success">@classPassCount</h2>
                             </div>
                         </div>
@@ -52,7 +51,7 @@
                     <div class="col-md-3 mb-3">
                         <div class="card text-center h-100">
                             <div class="card-body">
-                                <h6 class="text-muted">Failed</h6>
+                                <h6 class="text-muted">Failed Subjects</h6>
                                 <h2 class="text-danger">@classFailCount</h2>
                             </div>
                         </div>
@@ -60,7 +59,7 @@
                     <div class="col-md-3 mb-3">
                         <div class="card text-center h-100">
                             <div class="card-body">
-                                <h6 class="text-muted">Pending</h6>
+                                <h6 class="text-muted">Pending Subjects</h6>
                                 <h2 class="text-warning">@classPendingCount</h2>
                             </div>
                         </div>
@@ -90,13 +89,14 @@
                         </div>
                     </div>
                 </div>
+
                 <small class="text-muted">
                     Pass rate is calculated from completed subject results only.
+                    Pending subjects are excluded from the class average.
                 </small>
             </div>
         </div>
 
-        <!-- TOP PERFORMERS -->
         <div class="card mb-4">
             <div class="card-header">
                 <strong class="text-success">Top 5 Performing Students</strong>
@@ -135,7 +135,6 @@
             </div>
         </div>
 
-        <!-- LOW PERFORMERS -->
         <div class="card mb-4">
             <div class="card-header">
                 <strong class="text-danger">Lowest 5 Performing Students</strong>
@@ -172,7 +171,6 @@
             </div>
         </div>
 
-        <!-- STUDENTS NEEDING SUPPORT -->
         <div class="card mb-4">
             <div class="card-header">
                 <strong class="text-warning">Students Requiring Academic Support</strong>
@@ -219,7 +217,6 @@
             </div>
         </div>
 
-        <!-- INDIVIDUAL STUDENT ANALYSIS -->
         <div class="card mb-4">
             <div class="card-header">
                 <strong>Individual Student Performance Analysis</strong>
@@ -473,6 +470,7 @@
             students = await GradeService.GetStudentsAsync();
 
             var summaries = new List<StudentPerformanceSummary>();
+            var allCompletedResults = new List<SubjectResult>();
 
             foreach (var student in students)
             {
@@ -483,13 +481,15 @@
                     .Where(r => r.IsComplete)
                     .ToList();
 
-                var passed = completed
-                    .Count(r => r.GradePoint > 0);
-
-                var failed = completed
-                    .Count(r => r.GradePoint == 0);
-
+                var passed = completed.Count(r => r.GradePoint > 0);
+                var failed = completed.Count(r => r.GradePoint == 0);
                 var pending = results.Count - completed.Count;
+
+                classPassCount += passed;
+                classFailCount += failed;
+                classPendingCount += pending;
+
+                allCompletedResults.AddRange(completed);
 
                 if (completed.Count == 0)
                     continue;
@@ -506,10 +506,7 @@
                 });
             }
 
-            classStudentCount = summaries.Count;
-            classPassCount = summaries.Sum(s => s.PassedSubjects);
-            classFailCount = summaries.Sum(s => s.FailedSubjects);
-            classPendingCount = summaries.Sum(s => s.PendingSubjects);
+            classStudentCount = students.Count;
 
             int completedSubjectCount = classPassCount + classFailCount;
 
@@ -517,8 +514,8 @@
                 ? (decimal)classPassCount / completedSubjectCount * 100m
                 : 0m;
 
-            classAverage = summaries.Count > 0
-                ? summaries.Average(s => s.AveragePercentage)
+            classAverage = allCompletedResults.Count > 0
+                ? allCompletedResults.Average(r => r.FinalPercentage)
                 : 0m;
 
             topStudents = summaries
