@@ -1,5 +1,4 @@
-﻿
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using StudentGradeManagement.Data;
 using StudentGradeManagement.Models;
 
@@ -35,12 +34,38 @@ public class DashboardService
 
         var allResults = new List<SubjectResult>();
 
+        var studentPerformance = new List<DashboardStudentPerformanceItem>();
+
         foreach (var student in students)
         {
             var results = await _gradeService.GetStudentResultsAsync(
                 student.StudentId);
 
-            allResults.AddRange(results.Where(r => r.IsComplete));
+            var completedResults = results
+                .Where(r => r.IsComplete)
+                .ToList();
+
+            allResults.AddRange(completedResults);
+
+            if (completedResults.Count == 0)
+                continue;
+
+            int passed = completedResults.Count(r => r.GradePoint > 0);
+            int failed = completedResults.Count(r => r.GradePoint == 0);
+
+            studentPerformance.Add(new DashboardStudentPerformanceItem
+            {
+                StudentId = student.StudentId,
+                StudentNumber = student.StudentNumber,
+                StudentName = student.FullName,
+
+                AveragePercentage = Math.Round(
+                    completedResults.Average(r => r.FinalPercentage), 2),
+
+                CompletedSubjects = completedResults.Count,
+                PassedSubjects = passed,
+                FailedSubjects = failed
+            });
         }
 
         summary.CompletedResults = allResults.Count;
@@ -48,6 +73,32 @@ public class DashboardService
         summary.PassCount = allResults.Count(r => r.GradePoint > 0);
 
         summary.FailCount = allResults.Count(r => r.GradePoint == 0);
+
+        summary.StudentsWithCompletedResults = studentPerformance.Count;
+
+        summary.StudentsWithFailures = studentPerformance.Count(
+            s => s.FailedSubjects > 0);
+
+        // Top five performers
+        summary.TopPerformers = studentPerformance
+            .OrderByDescending(s => s.AveragePercentage)
+            .ThenBy(s => s.StudentName)
+            .Take(5)
+            .ToList();
+
+        // Five students with the lowest averages
+        summary.LowestPerformers = studentPerformance
+            .OrderBy(s => s.AveragePercentage)
+            .ThenBy(s => s.StudentName)
+            .Take(5)
+            .ToList();
+
+        // Students who have failed at least one completed subject
+        summary.StudentsNeedingSupport = studentPerformance
+            .Where(s => s.FailedSubjects > 0)
+            .OrderByDescending(s => s.FailedSubjects)
+            .ThenBy(s => s.AveragePercentage)
+            .ToList();
 
         if (allResults.Count > 0)
         {
@@ -74,6 +125,7 @@ public class DashboardService
                 {
                     Grade = g.Key,
                     Count = g.Count(),
+
                     Percentage = Math.Round(
                         (decimal)g.Count() / allResults.Count * 100m, 2)
                 })
@@ -86,8 +138,10 @@ public class DashboardService
                 {
                     SubjectCode = g.Key.SubjectCode,
                     SubjectName = g.Key.SubjectName,
+
                     AveragePercentage = Math.Round(
                         g.Average(r => r.FinalPercentage), 2),
+
                     PassCount = g.Count(r => r.GradePoint > 0),
                     FailCount = g.Count(r => r.GradePoint == 0)
                 })

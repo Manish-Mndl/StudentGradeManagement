@@ -21,7 +21,10 @@ public class ReportsService
     // Individual student report.
     public async Task<AcademicReport> GetStudentReportAsync(
         int studentId,
-        int? semesterId = null)
+        int? semesterId = null,
+        string? academicYear = null,
+        DateTime? startDate = null,
+        DateTime? endDate = null)
     {
         var student = await _context.Students
             .AsNoTracking()
@@ -48,6 +51,9 @@ public class ReportsService
                 .ToList();
         }
 
+        results = await ApplyFiltersAsync(
+            results, academicYear, startDate, endDate);
+
         var gpa = await _gradeService.GetGpaAsync(
             studentId,
             semesterId);
@@ -63,7 +69,10 @@ public class ReportsService
 
     // Subject report across all students.
     public async Task<AcademicReport> GetSubjectReportAsync(
-        int subjectId)
+        int subjectId,
+        string? academicYear = null,
+        DateTime? startDate = null,
+        DateTime? endDate = null)
     {
         var subject = await _context.Subjects
             .AsNoTracking()
@@ -76,20 +85,26 @@ public class ReportsService
 
         results = results
             .Where(r => r.SubjectCode == subject.SubjectCode)
-            .OrderBy(r => r.StudentName)
             .ToList();
+
+        results = await ApplyFiltersAsync(
+            results, academicYear, startDate, endDate);
 
         return new AcademicReport
         {
             Title = "Subject Performance Report",
             Subtitle = $"{subject.SubjectCode} - {subject.SubjectName}",
             Results = results
+                .OrderBy(r => r.StudentName)
+                .ToList()
         };
     }
 
     // Semester report across all students.
     public async Task<AcademicReport> GetSemesterReportAsync(
-        int semesterId)
+        int semesterId,
+        DateTime? startDate = null,
+        DateTime? endDate = null)
     {
         var semester = await _context.Semesters
             .AsNoTracking()
@@ -104,22 +119,32 @@ public class ReportsService
             .Where(r =>
                 r.SemesterName == semester.SemesterName &&
                 r.AcademicYear == semester.AcademicYear)
-            .OrderBy(r => r.StudentName)
-            .ThenBy(r => r.SubjectName)
             .ToList();
+
+        results = await ApplyFiltersAsync(
+            results, null, startDate, endDate);
 
         return new AcademicReport
         {
             Title = "Semester Academic Report",
             Subtitle = $"{semester.SemesterName} - {semester.AcademicYear}",
             Results = results
+                .OrderBy(r => r.StudentName)
+                .ThenBy(r => r.SubjectName)
+                .ToList()
         };
     }
 
     // Whole-class academic report.
-    public async Task<AcademicReport> GetClassReportAsync()
+    public async Task<AcademicReport> GetClassReportAsync(
+        string? academicYear = null,
+        DateTime? startDate = null,
+        DateTime? endDate = null)
     {
         var results = await GetAllStudentResultsAsync();
+
+        results = await ApplyFiltersAsync(
+            results, academicYear, startDate, endDate);
 
         return new AcademicReport
         {
@@ -130,6 +155,124 @@ public class ReportsService
                 .ThenBy(r => r.SubjectName)
                 .ToList()
         };
+    }
+
+    // Apply academic year and assessment date filters.
+    private async Task<List<SubjectResult>> ApplyFiltersAsync(
+        List<SubjectResult> results,
+        string? academicYear,
+        DateTime? startDate,
+        DateTime? endDate)
+    {
+        if (startDate.HasValue &&
+            endDate.HasValue &&
+            startDate.Value.Date > endDate.Value.Date)
+        {
+            throw new InvalidOperationException(
+                "The start date cannot be later than the end date.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(academicYear))
+        {
+            results = results
+                .Where(r => r.AcademicYear == academicYear)
+                .ToList();
+        }
+
+        if (!startDate.HasValue && !endDate.HasValue)
+            return results;
+
+        if (results.Count == 0)
+            return results;
+
+        var enrollmentIds = results
+            .Select(r => r.EnrollmentId)
+            .Distinct()
+            .ToList();
+
+        var enrollments = await _context.Enrollments
+            .AsNoTracking()
+            .Where(e => enrollmentIds.Contains(e.EnrollmentId))
+            .Select(e => new
+            {
+                e.EnrollmentId,
+                e.OfferingId
+            })
+            .ToListAsync();
+
+        var offeringIds = enrollments
+            .Select(e => e.OfferingId)
+            .Distinct()
+            .ToList();
+
+        var assessments = await _context.Assessments
+            .AsNoTracking()
+            .Where(a => offeringIds.Contains(a.OfferingId))
+            .Select(a => new
+            {
+                a.AssessmentId,
+                a.OfferingId,
+                a.AssessmentDate
+            })
+            .ToListAsync();
+
+        var marks = await _context.Marks
+            .AsNoTracking()
+            .Where(m => enrollmentIds.Contains(m.EnrollmentId))
+            .Select(m => new
+            {
+                m.EnrollmentId,
+                m.AssessmentId,
+                m.RecordedAt
+            })
+            .ToListAsync();
+
+        var matchingEnrollmentIds = new HashSet<int>();
+
+        foreach (var enrollment in enrollments)
+        {
+            var enrollmentAssessments = assessments
+                .Where(a => a.OfferingId == enrollment.OfferingId)
+                .ToList();
+
+            foreach (var assessment in enrollmentAssessments)
+            {
+                var assessmentMarks = marks
+                    .Where(m =>
+                        m.EnrollmentId == enrollment.EnrollmentId &&
+                        m.AssessmentId == assessment.AssessmentId)
+                    .ToList();
+
+                // Prefer the assessment date.
+                // If it is unavailable, use the mark recording date.
+                var relevantDates = assessment.AssessmentDate.HasValue
+                    ? new List<DateTime>
+                    {
+                        assessment.AssessmentDate.Value
+                    }
+                    : assessmentMarks
+                        .Select(m => m.RecordedAt)
+                        .ToList();
+
+                bool dateMatches = relevantDates.Any(date =>
+                    (!startDate.HasValue ||
+                     date.Date >= startDate.Value.Date) &&
+                    (!endDate.HasValue ||
+                     date.Date <= endDate.Value.Date));
+
+                if (dateMatches)
+                {
+                    matchingEnrollmentIds.Add(
+                        enrollment.EnrollmentId);
+
+                    break;
+                }
+            }
+        }
+
+        return results
+            .Where(r => matchingEnrollmentIds.Contains(r.EnrollmentId))
+            .ToList();
     }
 
     // Collect results for all students.

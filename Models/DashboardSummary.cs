@@ -1,5 +1,4 @@
-﻿
-namespace StudentGradeManagement.Models;
+﻿namespace StudentGradeManagement.Models;
 
 public class DashboardSummary
 {
@@ -24,6 +23,16 @@ public class DashboardSummary
     public List<GradeDistributionItem> GradeDistribution { get; set; } = new();
 
     public List<SubjectPerformanceItem> SubjectPerformance { get; set; } = new();
+
+    public List<DashboardStudentPerformanceItem> TopPerformers { get; set; } = new();
+
+    public List<DashboardStudentPerformanceItem> LowestPerformers { get; set; } = new();
+
+    public List<DashboardStudentPerformanceItem> StudentsNeedingSupport { get; set; } = new();
+
+    public int StudentsWithCompletedResults { get; set; }
+
+    public int StudentsWithFailures { get; set; }
 }
 
 public class GradeDistributionItem
@@ -40,4 +49,17 @@ public class SubjectPerformanceItem
     public decimal AveragePercentage { get; set; }
     public int PassCount { get; set; }
     public int FailCount { get; set; }
+}
+
+public class DashboardStudentPerformanceItem
+{
+    public int StudentId { get; set; }
+    public string StudentNumber { get; set; } = string.Empty;
+    public string StudentName { get; set; } = string.Empty;
+
+    public decimal AveragePercentage { get; set; }
+
+    public int CompletedSubjects { get; set; }
+    public int PassedSubjects { get; set; }
+    public int FailedSubjects { get; set; }
 }

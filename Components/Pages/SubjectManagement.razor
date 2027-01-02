@@ -1,9 +1,11 @@
 ﻿@page "/subjects"
+
 @using Microsoft.AspNetCore.Authorization
-@attribute [Authorize]
 @using StudentGradeManagement.Models
 @using StudentGradeManagement.Services
 @using Microsoft.AspNetCore.Components.Forms
+
+@attribute [Authorize]
 
 @inject SubjectService SubjectService
 
@@ -19,8 +21,7 @@
             </p>
         </div>
 
-        <button class="btn btn-primary"
-                @onclick="StartAdd">
+        <button class="btn btn-primary" @onclick="StartAdd">
             + Add Subject
         </button>
     </div>
@@ -29,10 +30,7 @@
     {
         <div class="alert alert-success alert-dismissible">
             @message
-            <button type="button"
-                    class="btn-close"
-                    @onclick="ClearMessage">
-            </button>
+            <button type="button" class="btn-close" @onclick="ClearMessage"></button>
         </div>
     }
 
@@ -54,42 +52,33 @@
 
             <div class="card-body">
 
-                <EditForm Model="subjectModel"
-                          OnValidSubmit="SaveSubjectAsync">
-
+                <EditForm Model="subjectModel" OnValidSubmit="SaveSubjectAsync">
                     <DataAnnotationsValidator />
-
                     <ValidationSummary class="text-danger" />
 
                     <div class="row">
 
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Subject Code</label>
-
                             <InputText class="form-control"
                                        @bind-Value="subjectModel.SubjectCode"
                                        placeholder="e.g. CS101" />
-
                             <ValidationMessage For="@(() => subjectModel.SubjectCode)" />
                         </div>
 
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Subject Name</label>
-
                             <InputText class="form-control"
                                        @bind-Value="subjectModel.SubjectName"
                                        placeholder="Enter subject name" />
-
                             <ValidationMessage For="@(() => subjectModel.SubjectName)" />
                         </div>
 
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Credit Value</label>
-
                             <InputNumber class="form-control"
                                          @bind-Value="subjectModel.CreditValue"
                                          min="1" />
-
                             <small class="text-muted">
                                 Enter the subject credit value.
                             </small>
@@ -97,12 +86,10 @@
 
                         <div class="col-md-12 mb-3">
                             <label class="form-label">Description</label>
-
                             <InputTextArea class="form-control"
                                            @bind-Value="subjectModel.Description"
                                            rows="3"
                                            placeholder="Enter subject description" />
-
                             <ValidationMessage For="@(() => subjectModel.Description)" />
                         </div>
 
@@ -131,6 +118,7 @@
 
         <div class="card-header">
             <div class="row align-items-center">
+
                 <div class="col-md-6">
                     <h5 class="mb-0">Subject List</h5>
                 </div>
@@ -143,6 +131,7 @@
                            @bind:event="oninput"
                            @bind:after="SearchSubjectsAsync" />
                 </div>
+
             </div>
         </div>
 
@@ -150,16 +139,12 @@
 
             @if (isLoading)
             {
-                <p class="text-center text-muted">
-                    Loading subjects...
-                </p>
+                <p class="text-center text-muted">Loading subjects...</p>
             }
             else if (subjects.Count == 0)
             {
                 <div class="text-center py-4">
-                    <p class="text-muted mb-0">
-                        No subjects found.
-                    </p>
+                    <p class="text-muted mb-0">No subjects found.</p>
                 </div>
             }
             else
@@ -179,7 +164,7 @@
                         </thead>
 
                         <tbody>
-                            @foreach (var subject in subjects)
+                            @foreach (var subject in PagedSubjects)
                             {
                                 <tr @key="subject.SubjectId">
 
@@ -217,9 +202,66 @@
 
                 </div>
 
-                <p class="text-muted mb-0">
-                    Total subjects: @subjects.Count
-                </p>
+                <!-- Pagination controls -->
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-3">
+
+                    <div class="d-flex align-items-center gap-2">
+                        <label class="form-label mb-0">Records per page:</label>
+
+                        <select class="form-select form-select-sm"
+                                style="width:85px"
+                                value="@pageSize"
+                                @onchange="ChangePageSize">
+
+                            <option value="5">5</option>
+                            <option value="10">10</option>
+                            <option value="20">20</option>
+
+                        </select>
+                    </div>
+
+                    <div class="text-muted">
+                        Showing @ShowingFrom–@ShowingTo of @subjects.Count subjects
+                    </div>
+
+                    <nav aria-label="Subject pagination">
+                        <ul class="pagination pagination-sm mb-0">
+
+                            <li class="page-item @(currentPage == 1 ? "disabled" : "")">
+                                <button class="page-link"
+                                        disabled="@(currentPage == 1)"
+                                        @onclick="PreviousPage">
+                                    Previous
+                                </button>
+                            </li>
+
+                            @for (int page = 1; page <= TotalPages; page++)
+                            {
+                                int pageNumber = page;
+
+                                <li @key="pageNumber"
+                                    class="page-item @(currentPage == pageNumber ? "active" : "")">
+
+                                    <button class="page-link"
+                                            @onclick="() => GoToPage(pageNumber)">
+                                        @pageNumber
+                                    </button>
+
+                                </li>
+                            }
+
+                            <li class="page-item @(currentPage >= TotalPages ? "disabled" : "")">
+                                <button class="page-link"
+                                        disabled="@(currentPage >= TotalPages)"
+                                        @onclick="NextPage">
+                                    Next
+                                </button>
+                            </li>
+
+                        </ul>
+                    </nav>
+
+                </div>
             }
 
         </div>
@@ -229,6 +271,7 @@
     {
         <div class="card border-danger mt-3">
             <div class="card-body">
+
                 <h5 class="text-danger">Confirm Deletion</h5>
 
                 <p>
@@ -248,9 +291,11 @@
                 </button>
 
                 <button class="btn btn-secondary"
-                        @onclick="CancelDelete">
+                        @onclick="CancelDelete"
+                        disabled="@isSaving">
                     Cancel
                 </button>
+
             </div>
         </div>
     }
@@ -258,35 +303,46 @@
 </div>
 
 @code {
-    // Stores all subjects currently displayed in the table.
+
     private List<Subject> subjects = new();
 
-    // Model used by the add and edit form.
     private Subject subjectModel = new();
 
-    // Search text entered by the user.
     private string searchTerm = string.Empty;
 
-    // Controls the visibility of the form and deletion confirmation.
     private bool showForm;
     private bool isEditing;
     private bool isLoading = true;
     private bool isSaving;
 
-    // Stores the subject awaiting deletion confirmation.
     private Subject? subjectToDelete;
 
-    // User feedback messages.
     private string message = string.Empty;
     private string errorMessage = string.Empty;
 
-    // Load subjects when the page first opens.
+    // Pagination
+    private int currentPage = 1;
+    private int pageSize = 5;
+
+    private int TotalPages =>
+        Math.Max(1, (int)Math.Ceiling(subjects.Count / (double)pageSize));
+
+    private int ShowingFrom =>
+        subjects.Count == 0 ? 0 : ((currentPage - 1) * pageSize) + 1;
+
+    private int ShowingTo =>
+        Math.Min(currentPage * pageSize, subjects.Count);
+
+    private IEnumerable<Subject> PagedSubjects =>
+        subjects
+            .Skip((currentPage - 1) * pageSize)
+            .Take(pageSize);
+
     protected override async Task OnInitializedAsync()
     {
         await LoadSubjectsAsync();
     }
 
-    // Retrieve subjects using the service.
     private async Task LoadSubjectsAsync()
     {
         isLoading = true;
@@ -295,6 +351,7 @@
         try
         {
             subjects = await SubjectService.GetSubjectsAsync();
+            currentPage = 1;
         }
         catch (Exception)
         {
@@ -306,10 +363,10 @@
         }
     }
 
-    // Search subjects by code or name.
     private async Task SearchSubjectsAsync()
     {
         errorMessage = string.Empty;
+        currentPage = 1;
 
         try
         {
@@ -321,7 +378,34 @@
         }
     }
 
-    // Prepare an empty model for adding a new subject.
+    private void ChangePageSize(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int newSize) &&
+            new[] { 5, 10, 20 }.Contains(newSize))
+        {
+            pageSize = newSize;
+            currentPage = 1;
+        }
+    }
+
+    private void PreviousPage()
+    {
+        if (currentPage > 1)
+            currentPage--;
+    }
+
+    private void NextPage()
+    {
+        if (currentPage < TotalPages)
+            currentPage++;
+    }
+
+    private void GoToPage(int page)
+    {
+        if (page >= 1 && page <= TotalPages)
+            currentPage = page;
+    }
+
     private void StartAdd()
     {
         ClearFeedback();
@@ -332,7 +416,6 @@
         subjectToDelete = null;
     }
 
-    // Load the selected subject into the form for editing.
     private void StartEdit(Subject subject)
     {
         ClearFeedback();
@@ -351,40 +434,38 @@
         subjectToDelete = null;
     }
 
-    // Save a new subject or update an existing one.
     private async Task SaveSubjectAsync()
     {
         if (isSaving)
-        {
             return;
-        }
 
         isSaving = true;
         ClearFeedback();
 
         try
         {
-            // Standardise the subject code and name.
-            subjectModel.SubjectCode = subjectModel.SubjectCode.Trim().ToUpperInvariant();
-            subjectModel.SubjectName = subjectModel.SubjectName.Trim();
-            subjectModel.Description = string.IsNullOrWhiteSpace(subjectModel.Description)
-                ? null
-                : subjectModel.Description.Trim();
+            subjectModel.SubjectCode =
+                subjectModel.SubjectCode.Trim().ToUpperInvariant();
+
+            subjectModel.SubjectName =
+                subjectModel.SubjectName.Trim();
+
+            subjectModel.Description =
+                string.IsNullOrWhiteSpace(subjectModel.Description)
+                    ? null
+                    : subjectModel.Description.Trim();
 
             bool saved;
 
             if (isEditing)
-            {
                 saved = await SubjectService.UpdateSubjectAsync(subjectModel);
-            }
             else
-            {
                 saved = await SubjectService.AddSubjectAsync(subjectModel);
-            }
 
             if (!saved)
             {
-                errorMessage = "This subject code already exists, or the subject could not be saved.";
+                errorMessage =
+                    "This subject code already exists, or the subject could not be saved.";
                 return;
             }
 
@@ -395,6 +476,7 @@
             showForm = false;
 
             await RefreshSubjectsAsync();
+            currentPage = 1;
         }
         catch (Exception)
         {
@@ -406,15 +488,15 @@
         }
     }
 
-    // Refresh the list while keeping the current search filter.
     private async Task RefreshSubjectsAsync()
     {
         subjects = string.IsNullOrWhiteSpace(searchTerm)
             ? await SubjectService.GetSubjectsAsync()
             : await SubjectService.SearchSubjectsAsync(searchTerm);
+
+        currentPage = Math.Min(currentPage, TotalPages);
     }
 
-    // Show the deletion confirmation panel.
     private void AskDelete(Subject subject)
     {
         ClearFeedback();
@@ -423,13 +505,10 @@
         showForm = false;
     }
 
-    // Delete only after the user confirms.
     private async Task DeleteSubjectAsync()
     {
         if (subjectToDelete == null || isSaving)
-        {
             return;
-        }
 
         isSaving = true;
         ClearFeedback();
@@ -441,7 +520,8 @@
 
             if (!deleted)
             {
-                errorMessage = "This subject cannot be deleted because it is already assigned to a semester, or it no longer exists.";
+                errorMessage =
+                    "This subject cannot be deleted because it is already assigned to a semester, or it no longer exists.";
                 return;
             }
 
@@ -460,20 +540,17 @@
         }
     }
 
-    // Close the add/edit form.
     private void CancelForm()
     {
         showForm = false;
         subjectModel = new Subject();
     }
 
-    // Close the deletion confirmation.
     private void CancelDelete()
     {
         subjectToDelete = null;
     }
 
-    // Clear feedback messages.
     private void ClearFeedback()
     {
         message = string.Empty;

@@ -30,6 +30,7 @@
 
     <!-- Mark entry form -->
     <div class="card shadow-sm mb-4">
+
         <div class="card-header">
             <h5 class="mb-0">
                 @(isEditing ? "Update Student Marks" : "Record Student Marks")
@@ -129,8 +130,7 @@
                             else if (isEditing)
                             {
                                 <small class="text-muted">
-                                    Maximum marks:
-                                    @editingMaximumMarks
+                                    Maximum marks: @editingMaximumMarks
                                 </small>
                             }
                         </div>
@@ -180,6 +180,7 @@
     <div class="card shadow-sm">
 
         <div class="card-header">
+
             <div class="row align-items-center">
 
                 <div class="col-md-6">
@@ -195,6 +196,7 @@
                 </div>
 
             </div>
+
         </div>
 
         <div class="card-body">
@@ -211,6 +213,33 @@
             }
             else
             {
+                <!-- Pagination settings -->
+                <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+
+                    <div>
+                        <label class="form-label me-2">
+                            Records per page:
+                        </label>
+
+                        <select class="form-select d-inline-block"
+                                style="width:auto"
+                                value="@pageSize"
+                                @onchange="ChangePageSize">
+
+                            <option value="5">5</option>
+                            <option value="10">10</option>
+                            <option value="20">20</option>
+
+                        </select>
+                    </div>
+
+                    <small class="text-muted">
+                        Showing @ShowingFrom to @ShowingTo
+                        of @marks.Count records
+                    </small>
+
+                </div>
+
                 <div class="table-responsive">
 
                     <table class="table table-striped table-hover align-middle">
@@ -231,7 +260,7 @@
 
                         <tbody>
 
-                            @foreach (var mark in marks)
+                            @foreach (var mark in PagedMarks)
                             {
                                 <tr @key="mark.MarkId">
 
@@ -299,47 +328,74 @@
 
                 </div>
 
-                <p class="text-muted mb-0">
-                    Total mark records: @marks.Count
-                </p>
+                <!-- Pagination navigation -->
+                <div class="d-flex justify-content-center align-items-center flex-wrap gap-2 mt-3">
+
+                    <button class="btn btn-outline-primary"
+                            disabled="@(currentPage <= 1)"
+                            @onclick="PreviousPage">
+                        Previous
+                    </button>
+
+                    @for (int page = 1; page <= TotalPages; page++)
+                    {
+                        int pageNumber = page;
+
+                        <button class="btn @(currentPage == pageNumber
+                                ? "btn-primary"
+                                : "btn-outline-primary")"
+                        @onclick="() => GoToPage(pageNumber)">
+                    @pageNumber
+                </button>
             }
 
-        </div>
-    </div>
+            <button class="btn btn-outline-primary"
+                    disabled="@(currentPage >= TotalPages)"
+                    @onclick="NextPage">
+                Next
+            </button>
 
-    <!-- Delete confirmation -->
-    @if (markToDelete != null)
-    {
-        <div class="card border-danger mt-3">
-            <div class="card-body">
-
-                <h5 class="text-danger">Confirm Mark Deletion</h5>
-
-                <p>
-                    Delete the marks record for
-                    <strong>@markToDelete.Enrollment?.Student?.FullName</strong>
-                    in
-                    <strong>@markToDelete.Assessment?.AssessmentName</strong>?
-                </p>
-
-                <button class="btn btn-danger me-2"
-                        @onclick="DeleteMarkAsync"
-                        disabled="@isSaving">
-                    Confirm Delete
-                </button>
-
-                <button class="btn btn-secondary"
-                        @onclick="CancelDelete">
-                    Cancel
-                </button>
-
-            </div>
         </div>
     }
 
 </div>
+</div>
+
+<!-- Delete confirmation -->
+    @if (markToDelete != null)
+{
+    <div class="card border-danger mt-3">
+
+        <div class="card-body">
+
+            <h5 class="text-danger">Confirm Mark Deletion</h5>
+
+            <p>
+                Delete the marks record for
+                <strong>@markToDelete.Enrollment?.Student?.FullName</strong>
+                in
+                <strong>@markToDelete.Assessment?.AssessmentName</strong>?
+            </p>
+
+            <button class="btn btn-danger me-2"
+                    @onclick="DeleteMarkAsync"
+                    disabled="@isSaving">
+                Confirm Delete
+            </button>
+
+            <button class="btn btn-secondary"
+                    @onclick="CancelDelete">
+                Cancel
+            </button>
+
+        </div>
+    </div>
+}
+
+</div>
 
 @code {
+
     // Data displayed in the page.
     private List<Mark> marks = new();
     private List<Enrollment> enrollments = new();
@@ -360,11 +416,32 @@
     private bool isSaving;
     private bool isEditing;
 
+    private int currentPage = 1;
+    private int pageSize = 5;
+
     private decimal editingMaximumMarks;
 
     private Assessment? selectedAssessment =>
         filteredAssessments.FirstOrDefault(
             a => a.AssessmentId == markModel.AssessmentId);
+
+    private int TotalPages =>
+        Math.Max(1, (int)Math.Ceiling(
+            marks.Count / (double)pageSize));
+
+    private List<Mark> PagedMarks =>
+        marks
+            .Skip((currentPage - 1) * pageSize)
+            .Take(pageSize)
+            .ToList();
+
+    private int ShowingFrom =>
+        marks.Count == 0
+            ? 0
+            : (currentPage - 1) * pageSize + 1;
+
+    private int ShowingTo =>
+        Math.Min(currentPage * pageSize, marks.Count);
 
     protected override async Task OnInitializedAsync()
     {
@@ -382,6 +459,8 @@
             enrollments = await MarkService.GetEligibleEnrollmentsAsync();
             assessments = await MarkService.GetAvailableAssessmentsAsync();
             marks = await MarkService.GetMarksAsync();
+
+            currentPage = 1;
         }
         catch (Exception)
         {
@@ -417,9 +496,7 @@
     private async Task SaveMarkAsync()
     {
         if (isSaving)
-        {
             return;
-        }
 
         isSaving = true;
         ClearFeedback();
@@ -507,7 +584,10 @@
         try
         {
             errorMessage = string.Empty;
+
             marks = await MarkService.SearchMarksAsync(searchTerm);
+
+            currentPage = 1;
         }
         catch (Exception)
         {
@@ -521,6 +601,36 @@
         marks = string.IsNullOrWhiteSpace(searchTerm)
             ? await MarkService.GetMarksAsync()
             : await MarkService.SearchMarksAsync(searchTerm);
+
+        currentPage = 1;
+    }
+
+    private void ChangePageSize(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int newSize) &&
+            newSize > 0)
+        {
+            pageSize = newSize;
+            currentPage = 1;
+        }
+    }
+
+    private void PreviousPage()
+    {
+        if (currentPage > 1)
+            currentPage--;
+    }
+
+    private void NextPage()
+    {
+        if (currentPage < TotalPages)
+            currentPage++;
+    }
+
+    private void GoToPage(int page)
+    {
+        if (page >= 1 && page <= TotalPages)
+            currentPage = page;
     }
 
     private void AskDelete(Mark mark)
@@ -533,9 +643,7 @@
     private async Task DeleteMarkAsync()
     {
         if (markToDelete == null || isSaving)
-        {
             return;
-        }
 
         isSaving = true;
         ClearFeedback();

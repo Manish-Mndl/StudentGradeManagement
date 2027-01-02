@@ -38,6 +38,7 @@
 
                 <div class="col-md-5 mb-3">
                     <label class="form-label">Student</label>
+
                     <select class="form-select" @bind="selectedStudentId">
                         <option value="0">-- Select Student --</option>
 
@@ -52,6 +53,7 @@
 
                 <div class="col-md-5 mb-3">
                     <label class="form-label">Semester</label>
+
                     <select class="form-select" @bind="selectedSemesterId">
                         <option value="">All Semesters</option>
 
@@ -85,7 +87,7 @@
     }
     else if (hasSearched && gpaResult != null)
     {
-        <!-- GPA summary -->
+        <!-- GPA Summary -->
         <div class="row mb-4">
 
             <div class="col-md-4 mb-3">
@@ -126,7 +128,7 @@
 
         </div>
 
-        <!-- Academic history -->
+        <!-- Academic History -->
         <div class="card shadow-sm">
 
             <div class="card-header">
@@ -135,10 +137,12 @@
 
             <div class="card-body">
 
+                <!-- Search and Filters -->
                 <div class="row mb-3">
 
-                    <div class="col-md-5 mb-2">
-                        <label class="form-label">Search records</label>
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Search Records</label>
+
                         <input class="form-control"
                                placeholder="Search subject, code or grade..."
                                @bind="searchTerm"
@@ -146,34 +150,86 @@
                                @bind:after="ApplyFilters" />
                     </div>
 
-                    <div class="col-md-3 mb-2">
+                    <div class="col-md-2 mb-3">
                         <label class="form-label">Grade</label>
+
                         <select class="form-select"
                                 @bind="selectedGrade"
                                 @bind:after="ApplyFilters">
+
                             <option value="">All Grades</option>
 
                             @foreach (var grade in AvailableGrades)
                             {
                                 <option value="@grade">@grade</option>
                             }
+
                         </select>
                     </div>
 
-                    <div class="col-md-4 mb-2">
+                    <div class="col-md-2 mb-3">
                         <label class="form-label">Result Status</label>
+
                         <select class="form-select"
                                 @bind="selectedStatus"
                                 @bind:after="ApplyFilters">
+
                             <option value="">All Statuses</option>
                             <option value="Completed">Completed</option>
                             <option value="Pending">Pending</option>
+
                         </select>
+                    </div>
+
+                    <div class="col-md-2 mb-3">
+                        <label class="form-label">Minimum %</label>
+
+                        <input type="number"
+                               class="form-control"
+                               placeholder="0"
+                               min="0"
+                               max="100"
+                               step="0.01"
+                               @bind="minimumPercentage"
+                               @bind:after="ApplyFilters" />
+                    </div>
+
+                    <div class="col-md-2 mb-3">
+                        <label class="form-label">Maximum %</label>
+
+                        <input type="number"
+                               class="form-control"
+                               placeholder="100"
+                               min="0"
+                               max="100"
+                               step="0.01"
+                               @bind="maximumPercentage"
+                               @bind:after="ApplyFilters" />
                     </div>
 
                 </div>
 
-                @if (displayedResults.Count == 0)
+                <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+
+                    <small class="text-muted">
+                        Filter by percentage, grade, subject or result status.
+                    </small>
+
+                    <button class="btn btn-outline-secondary btn-sm"
+                            @onclick="ClearFilters">
+                        <i class="bi bi-x-circle me-1"></i>
+                        Clear Filters
+                    </button>
+
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(filterError))
+                {
+                    <div class="alert alert-warning">
+                        @filterError
+                    </div>
+                }
+                else if (displayedResults.Count == 0)
                 {
                     <div class="alert alert-warning">
                         No academic records match your selected filters.
@@ -181,18 +237,23 @@
                 }
                 else
                 {
+                    <!-- Pagination Settings -->
                     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
 
                         <div>
-                            <label class="form-label me-2">Records per page:</label>
+                            <label class="form-label me-2">
+                                Records per page:
+                            </label>
 
                             <select class="form-select d-inline-block"
                                     style="width:auto"
                                     value="@pageSize"
                                     @onchange="ChangePageSize">
+
                                 <option value="5">5</option>
                                 <option value="10">10</option>
                                 <option value="20">20</option>
+
                             </select>
                         </div>
 
@@ -203,6 +264,7 @@
 
                     </div>
 
+                    <!-- Academic Results Table -->
                     <div class="table-responsive">
 
                         <table class="table table-bordered table-striped table-hover align-middle">
@@ -224,34 +286,47 @@
                                 @foreach (var result in PagedResults)
                                 {
                                     <tr @key="result.EnrollmentId">
+
                                         <td>@result.SubjectCode</td>
+
                                         <td>@result.SubjectName</td>
+
                                         <td>
                                             @result.SemesterName
                                             (@result.AcademicYear)
                                         </td>
+
                                         <td>@result.CreditValue</td>
+
                                         <td>
                                             @(result.IsComplete
                                                 ? $"{result.FinalPercentage:0.00}%"
                                                 : "Pending")
                                         </td>
+
                                         <td>@result.Grade</td>
+
                                         <td>
                                             @(result.IsComplete
                                                 ? result.GradePoint.ToString("0.00")
                                                 : "-")
                                         </td>
+
                                         <td>
                                             @if (result.IsComplete)
                                             {
-                                                <span class="badge bg-success">Completed</span>
+                                                <span class="badge bg-success">
+                                                    Completed
+                                                </span>
                                             }
                                             else
                                             {
-                                                <span class="badge bg-warning text-dark">Pending</span>
+                                                <span class="badge bg-warning text-dark">
+                                                    Pending
+                                                </span>
                                             }
                                         </td>
+
                                     </tr>
                                 }
                             </tbody>
@@ -294,13 +369,18 @@
 </div>
 
 @code {
+
     private List<Student> students = new();
     private List<Semester> semesters = new();
+
     private List<SubjectResult> allResults = new();
     private List<SubjectResult> displayedResults = new();
 
     private int selectedStudentId;
     private int? selectedSemesterId;
+
+    private decimal? minimumPercentage;
+    private decimal? maximumPercentage;
 
     private GpaResult? gpaResult;
 
@@ -309,6 +389,8 @@
 
     private string message = string.Empty;
     private string errorMessage = string.Empty;
+    private string filterError = string.Empty;
+
     private string searchTerm = string.Empty;
     private string selectedGrade = string.Empty;
     private string selectedStatus = string.Empty;
@@ -366,13 +448,21 @@
     {
         message = string.Empty;
         errorMessage = string.Empty;
+        filterError = string.Empty;
+
         hasSearched = false;
         gpaResult = null;
+
         allResults.Clear();
         displayedResults.Clear();
+
         searchTerm = string.Empty;
         selectedGrade = string.Empty;
         selectedStatus = string.Empty;
+
+        minimumPercentage = null;
+        maximumPercentage = null;
+
         currentPage = 1;
 
         if (selectedStudentId <= 0)
@@ -417,7 +507,9 @@
             hasSearched = true;
 
             if (allResults.Count == 0)
+            {
                 message = "No academic enrolment records were found for this student.";
+            }
         }
         catch (Exception)
         {
@@ -431,6 +523,30 @@
 
     private void ApplyFilters()
     {
+        filterError = string.Empty;
+
+        if (minimumPercentage.HasValue &&
+            (minimumPercentage.Value < 0 || minimumPercentage.Value > 100))
+        {
+            filterError = "Minimum percentage must be between 0 and 100.";
+            return;
+        }
+
+        if (maximumPercentage.HasValue &&
+            (maximumPercentage.Value < 0 || maximumPercentage.Value > 100))
+        {
+            filterError = "Maximum percentage must be between 0 and 100.";
+            return;
+        }
+
+        if (minimumPercentage.HasValue &&
+            maximumPercentage.HasValue &&
+            minimumPercentage.Value > maximumPercentage.Value)
+        {
+            filterError = "Minimum percentage cannot be greater than maximum percentage.";
+            return;
+        }
+
         IEnumerable<SubjectResult> query = allResults;
 
         if (selectedSemesterId.HasValue)
@@ -466,8 +582,35 @@
             query = query.Where(r => r.Status == selectedStatus);
         }
 
+        if (minimumPercentage.HasValue)
+        {
+            query = query.Where(r =>
+                r.IsComplete &&
+                r.FinalPercentage >= minimumPercentage.Value);
+        }
+
+        if (maximumPercentage.HasValue)
+        {
+            query = query.Where(r =>
+                r.IsComplete &&
+                r.FinalPercentage <= maximumPercentage.Value);
+        }
+
         displayedResults = query.ToList();
+
         currentPage = 1;
+    }
+
+    private void ClearFilters()
+    {
+        searchTerm = string.Empty;
+        selectedGrade = string.Empty;
+        selectedStatus = string.Empty;
+
+        minimumPercentage = null;
+        maximumPercentage = null;
+
+        ApplyFilters();
     }
 
     private void ChangePageSize(ChangeEventArgs e)

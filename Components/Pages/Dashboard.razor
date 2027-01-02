@@ -3,19 +3,24 @@
 @attribute [Authorize]
 @using StudentGradeManagement.Models
 @using StudentGradeManagement.Services
+
 @inject DashboardService DashboardService
 
 <PageTitle>Dashboard</PageTitle>
 
 <div class="container-fluid mt-4">
+
     <h3 class="mb-2">Student Grade Management Dashboard</h3>
+
     <p class="text-muted">
         Overview of student records and academic performance.
     </p>
 
     @if (isLoading)
     {
-        <div class="alert alert-info">Loading dashboard analytics...</div>
+        <div class="alert alert-info">
+            Loading dashboard analytics...
+        </div>
     }
     else if (!string.IsNullOrWhiteSpace(errorMessage))
     {
@@ -27,10 +32,11 @@
     }
     else if (summary != null)
     {
-        <!-- DATABASE SUMMARY -->
+        <!-- SYSTEM OVERVIEW -->
         <h5 class="mb-3">System Overview</h5>
 
         <div class="row g-3 mb-4">
+
             <div class="col-md-3 col-sm-6">
                 <div class="card shadow-sm p-3 h-100">
                     <h6 class="text-muted">Total Students</h6>
@@ -86,12 +92,14 @@
                     <h2>@summary.CompletedResults</h2>
                 </div>
             </div>
+
         </div>
 
         <!-- ACADEMIC ANALYTICS -->
         <h5 class="mb-3">Academic Performance Analytics</h5>
 
         <div class="row g-3 mb-4">
+
             <div class="col-md-3">
                 <div class="card shadow-sm p-3 h-100">
                     <h6 class="text-muted">Class Average</h6>
@@ -127,14 +135,220 @@
                     <h2>@summary.MostCommonGrade</h2>
                 </div>
             </div>
+
+        </div>
+
+        <!-- STUDENT PERFORMANCE OVERVIEW -->
+        <h5 class="mb-3">Student Performance Insights</h5>
+
+        <div class="row g-3 mb-4">
+
+            <div class="col-md-4">
+                <div class="card shadow-sm p-3 h-100">
+                    <h6 class="text-muted">Students With Results</h6>
+                    <h2>@summary.StudentsWithCompletedResults</h2>
+                    <small>Students with completed subjects</small>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card shadow-sm p-3 h-100">
+                    <h6 class="text-muted">Students Needing Support</h6>
+                    <h2 class="text-danger">@summary.StudentsWithFailures</h2>
+                    <small>Students with one or more failed subjects</small>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card shadow-sm p-3 h-100">
+                    <h6 class="text-muted">Students Without Results</h6>
+                    <h2>
+                        @(Math.Max(0, summary.TotalStudents -
+                            summary.StudentsWithCompletedResults))
+                    </h2>
+                    <small>No completed subject results yet</small>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- TOP PERFORMERS -->
+        <div class="card shadow-sm mb-4">
+
+            <div class="card-header">
+                <strong>Top 5 Student Performers</strong>
+            </div>
+
+            <div class="card-body">
+
+                @if (summary.TopPerformers.Count == 0)
+                {
+                    <p class="text-muted">
+                        No completed student results are available.
+                    </p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-striped align-middle">
+
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Rank</th>
+                                    <th>Student Number</th>
+                                    <th>Student Name</th>
+                                    <th>Average</th>
+                                    <th>Completed Subjects</th>
+                                    <th>Passed</th>
+                                    <th>Failed</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                @for (int i = 0; i < summary.TopPerformers.Count; i++)
+                                {
+                                    var student = summary.TopPerformers[i];
+
+                                    <tr>
+                                        <td><strong>@(i + 1)</strong></td>
+                                        <td>@student.StudentNumber</td>
+                                        <td>@student.StudentName</td>
+                                        <td class="text-success">
+                                            <strong>@student.AveragePercentage.ToString("0.00")%</strong>
+                                        </td>
+                                        <td>@student.CompletedSubjects</td>
+                                        <td>@student.PassedSubjects</td>
+                                        <td>@student.FailedSubjects</td>
+                                    </tr>
+                                }
+                            </tbody>
+
+                        </table>
+                    </div>
+                }
+
+            </div>
+        </div>
+
+        <!-- LOWEST PERFORMERS -->
+        <div class="card shadow-sm mb-4">
+
+            <div class="card-header">
+                <strong>Lowest 5 Student Performers</strong>
+            </div>
+
+            <div class="card-body">
+
+                @if (summary.LowestPerformers.Count == 0)
+                {
+                    <p class="text-muted">
+                        No completed student results are available.
+                    </p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-striped align-middle">
+
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Rank</th>
+                                    <th>Student Number</th>
+                                    <th>Student Name</th>
+                                    <th>Average</th>
+                                    <th>Completed Subjects</th>
+                                    <th>Passed</th>
+                                    <th>Failed</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                @for (int i = 0; i < summary.LowestPerformers.Count; i++)
+                                {
+                                    var student = summary.LowestPerformers[i];
+
+                                    <tr>
+                                        <td><strong>@(i + 1)</strong></td>
+                                        <td>@student.StudentNumber</td>
+                                        <td>@student.StudentName</td>
+                                        <td class="text-danger">
+                                            <strong>@student.AveragePercentage.ToString("0.00")%</strong>
+                                        </td>
+                                        <td>@student.CompletedSubjects</td>
+                                        <td>@student.PassedSubjects</td>
+                                        <td>@student.FailedSubjects</td>
+                                    </tr>
+                                }
+                            </tbody>
+
+                        </table>
+                    </div>
+                }
+
+            </div>
+        </div>
+
+        <!-- STUDENTS NEEDING SUPPORT -->
+        <div class="card shadow-sm mb-4">
+
+            <div class="card-header">
+                <strong>Students Needing Academic Support</strong>
+            </div>
+
+            <div class="card-body">
+
+                @if (summary.StudentsNeedingSupport.Count == 0)
+                {
+                    <div class="alert alert-success mb-0">
+                        No students with failed completed subjects were identified.
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-striped align-middle">
+
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Student Number</th>
+                                    <th>Student Name</th>
+                                    <th>Average</th>
+                                    <th>Failed Subjects</th>
+                                    <th>Passed Subjects</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                @foreach (var student in summary.StudentsNeedingSupport)
+                                {
+                                    <tr>
+                                        <td>@student.StudentNumber</td>
+                                        <td>@student.StudentName</td>
+                                        <td>@student.AveragePercentage.ToString("0.00")%</td>
+                                        <td class="text-danger">
+                                            <strong>@student.FailedSubjects</strong>
+                                        </td>
+                                        <td>@student.PassedSubjects</td>
+                                    </tr>
+                                }
+                            </tbody>
+
+                        </table>
+                    </div>
+                }
+
+            </div>
         </div>
 
         <!-- PASS AND FAIL DISTRIBUTION -->
         <div class="card shadow-sm mb-4">
+
             <div class="card-header">
                 <strong>Pass and Fail Distribution</strong>
             </div>
+
             <div class="card-body">
+
                 @if (summary.CompletedResults == 0)
                 {
                     <p>No completed academic results are available yet.</p>
@@ -142,38 +356,48 @@
                 else
                 {
                     <div class="mb-3">
+
                         <div class="d-flex justify-content-between mb-1">
                             <strong>Pass</strong>
                             <span>@summary.PassPercentage.ToString("0.00")%</span>
                         </div>
+
                         <div class="progress" style="height:22px;">
                             <div class="progress-bar bg-success"
                                  style="@GetProgressStyle(summary.PassPercentage)">
                             </div>
                         </div>
+
                     </div>
 
                     <div>
+
                         <div class="d-flex justify-content-between mb-1">
                             <strong>Fail</strong>
                             <span>@summary.FailPercentage.ToString("0.00")%</span>
                         </div>
+
                         <div class="progress" style="height:22px;">
                             <div class="progress-bar bg-danger"
                                  style="@GetProgressStyle(summary.FailPercentage)">
                             </div>
                         </div>
+
                     </div>
                 }
+
             </div>
         </div>
 
         <!-- GRADE DISTRIBUTION -->
         <div class="card shadow-sm mb-4">
+
             <div class="card-header">
                 <strong>Grade Distribution</strong>
             </div>
+
             <div class="card-body">
+
                 @if (summary.GradeDistribution.Count == 0)
                 {
                     <p>No grade distribution data is available.</p>
@@ -181,7 +405,9 @@
                 else
                 {
                     <div class="table-responsive">
+
                         <table class="table table-bordered table-striped">
+
                             <thead>
                                 <tr>
                                     <th>Grade</th>
@@ -190,12 +416,14 @@
                                     <th>Percentage</th>
                                 </tr>
                             </thead>
+
                             <tbody>
                                 @foreach (var grade in summary.GradeDistribution)
                                 {
                                     <tr>
                                         <td><strong>@grade.Grade</strong></td>
                                         <td>@grade.Count</td>
+
                                         <td style="min-width:180px;">
                                             <div class="progress">
                                                 <div class="progress-bar"
@@ -203,22 +431,29 @@
                                                 </div>
                                             </div>
                                         </td>
+
                                         <td>@grade.Percentage.ToString("0.00")%</td>
                                     </tr>
                                 }
                             </tbody>
+
                         </table>
+
                     </div>
                 }
+
             </div>
         </div>
 
         <!-- SUBJECT PERFORMANCE -->
         <div class="card shadow-sm mb-4">
+
             <div class="card-header">
                 <strong>Subject Performance Analysis</strong>
             </div>
+
             <div class="card-body">
+
                 @if (summary.SubjectPerformance.Count == 0)
                 {
                     <p>No subject performance data is available.</p>
@@ -226,7 +461,9 @@
                 else
                 {
                     <div class="table-responsive">
+
                         <table class="table table-bordered table-striped">
+
                             <thead>
                                 <tr>
                                     <th>Subject Code</th>
@@ -236,47 +473,54 @@
                                     <th>Fail</th>
                                 </tr>
                             </thead>
+
                             <tbody>
                                 @foreach (var subject in summary.SubjectPerformance)
                                 {
                                     <tr>
                                         <td>@subject.SubjectCode</td>
                                         <td>@subject.SubjectName</td>
+
                                         <td>
-                                            <div class="d-flex justify-content-between">
-                                                <span>@subject.AveragePercentage.ToString("0.00")%</span>
-                                            </div>
+                                            <span>
+                                                @subject.AveragePercentage.ToString("0.00")%
+                                            </span>
+
                                             <div class="progress mt-1">
                                                 <div class="progress-bar"
                                                      style="@GetProgressStyle(subject.AveragePercentage)">
                                                 </div>
                                             </div>
                                         </td>
-                                        <td>
-                                            <span class="text-success">@subject.PassCount</span>
-                                        </td>
-                                        <td>
-                                            <span class="text-danger">@subject.FailCount</span>
-                                        </td>
+
+                                        <td class="text-success">@subject.PassCount</td>
+                                        <td class="text-danger">@subject.FailCount</td>
                                     </tr>
                                 }
                             </tbody>
+
                         </table>
+
                     </div>
                 }
+
             </div>
         </div>
 
         <div class="text-muted small mb-4">
             Academic analytics use completed subject results only.
             Pending assessments are excluded from averages and pass/fail percentages.
+            Student rankings are based on average completed subject percentages.
         </div>
     }
+
 </div>
 
 @code {
     private DashboardSummary? summary;
+
     private bool isLoading = true;
+
     private string errorMessage = string.Empty;
 
     protected override async Task OnInitializedAsync()
@@ -306,6 +550,7 @@
     private static string GetProgressStyle(decimal percentage)
     {
         decimal safePercentage = Math.Clamp(percentage, 0m, 100m);
+
         return $"width: {safePercentage:0.##}%;";
     }
 }

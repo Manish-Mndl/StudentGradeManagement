@@ -16,6 +16,7 @@
         <i class="bi bi-file-earmark-pdf me-2"></i>
         Academic Reports
     </h3>
+
     <p class="text-muted">
         Generate and export student, subject, semester and class performance reports.
     </p>
@@ -37,6 +38,7 @@
 
         <div class="card-body">
             <div class="row g-3">
+
                 <div class="col-md-4">
                     <label class="form-label">Report Type</label>
                     <select class="form-select" @bind="reportType">
@@ -105,12 +107,52 @@
                         </select>
                     </div>
                 }
+
+                @if (reportType != "Semester")
+                {
+                    <div class="col-md-4">
+                        <label class="form-label">Academic Year</label>
+                        <select class="form-select" @bind="selectedAcademicYear">
+                            <option value="">All Academic Years</option>
+                            @foreach (var year in academicYears)
+                            {
+                                <option value="@year">@year</option>
+                            }
+                        </select>
+                    </div>
+                }
+
+                <div class="col-md-4">
+                    <label class="form-label">Start Date (Optional)</label>
+                    <input type="date"
+                           class="form-control"
+                           @bind="startDate"
+                           @bind:format="yyyy-MM-dd" />
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">End Date (Optional)</label>
+                    <input type="date"
+                           class="form-control"
+                           @bind="endDate"
+                           @bind:format="yyyy-MM-dd" />
+                </div>
+
+            </div>
+
+            <div class="mt-3">
+                <button class="btn btn-outline-secondary btn-sm"
+                        @onclick="ClearFilters">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i>
+                    Clear Filters
+                </button>
             </div>
 
             <div class="mt-4">
                 <button class="btn btn-primary"
                         @onclick="GenerateReport"
                         disabled="@isLoading">
+
                     @if (isLoading)
                     {
                         <span class="spinner-border spinner-border-sm me-2"></span>
@@ -141,12 +183,29 @@
                     <strong>@currentReport.Title</strong>
                     <div class="small text-muted">@currentReport.Subtitle</div>
                 </div>
+
                 <span class="badge bg-secondary">
                     @currentReport.GeneratedAt.ToString("dd MMM yyyy HH:mm")
                 </span>
             </div>
 
             <div class="card-body">
+
+                <div class="small text-muted mb-3">
+                    Report filters:
+                    @(string.IsNullOrWhiteSpace(selectedAcademicYear)
+                        ? "All academic years"
+                        : selectedAcademicYear)
+                    |
+                    @(startDate.HasValue
+                        ? startDate.Value.ToString("dd MMM yyyy")
+                        : "Any start date")
+                    -
+                    @(endDate.HasValue
+                        ? endDate.Value.ToString("dd MMM yyyy")
+                        : "Any end date")
+                </div>
+
                 <div class="row g-3 mb-4">
                     <div class="col-md-2">
                         <div class="border rounded p-3">
@@ -154,30 +213,35 @@
                             <h4>@currentReport.TotalStudents</h4>
                         </div>
                     </div>
+
                     <div class="col-md-2">
                         <div class="border rounded p-3">
                             <div class="text-muted small">Completed</div>
                             <h4>@currentReport.CompletedSubjects</h4>
                         </div>
                     </div>
+
                     <div class="col-md-2">
                         <div class="border rounded p-3">
                             <div class="text-muted small">Pending</div>
                             <h4>@currentReport.PendingSubjects</h4>
                         </div>
                     </div>
+
                     <div class="col-md-2">
                         <div class="border rounded p-3">
                             <div class="text-muted small">Average</div>
                             <h4>@currentReport.ClassAverage.ToString("F2")%</h4>
                         </div>
                     </div>
+
                     <div class="col-md-2">
                         <div class="border rounded p-3">
                             <div class="text-muted small">Pass</div>
                             <h4 class="text-success">@currentReport.PassCount</h4>
                         </div>
                     </div>
+
                     <div class="col-md-2">
                         <div class="border rounded p-3">
                             <div class="text-muted small">Fail</div>
@@ -189,11 +253,24 @@
                 @if (currentReport.GpaSummary != null)
                 {
                     <div class="alert alert-info">
-                        **GPA:** @currentReport.GpaSummary.GPA.ToString("F2")
+                        <strong>GPA:</strong>
+                        @currentReport.GpaSummary.GPA.ToString("F2")
+
                         &nbsp; | &nbsp;
-                        **CGPA:** @currentReport.GpaSummary.CGPA.ToString("F2")
+
+                        <strong>CGPA:</strong>
+                        @currentReport.GpaSummary.CGPA.ToString("F2")
+
                         &nbsp; | &nbsp;
-                        **Credits:** @currentReport.GpaSummary.TotalCredits
+
+                        <strong>Credits:</strong>
+                        @currentReport.GpaSummary.TotalCredits
+
+                        <div class="small mt-2">
+                            GPA and CGPA show official calculated academic results.
+                            Date and academic-year filters apply to the report table,
+                            not to the underlying GPA calculation.
+                        </div>
                     </div>
                 }
 
@@ -213,6 +290,7 @@
                                 <th>Status</th>
                             </tr>
                         </thead>
+
                         <tbody>
                             @foreach (var result in currentReport.Results)
                             {
@@ -221,21 +299,28 @@
                                     <td>@result.StudentName</td>
                                     <td>@result.SubjectCode - @result.SubjectName</td>
                                     <td>@result.SemesterName (@result.AcademicYear)</td>
+
                                     <td>
                                         @(result.IsComplete
                                             ? $"{result.FinalPercentage:F2}%"
                                             : "Pending")
                                     </td>
+
                                     <td>@result.Grade</td>
                                     <td>@result.GradePoint.ToString("F2")</td>
+
                                     <td>
                                         @if (result.IsComplete)
                                         {
-                                            <span class="badge bg-success">Completed</span>
+                                            <span class="badge bg-success">
+                                                Completed
+                                            </span>
                                         }
                                         else
                                         {
-                                            <span class="badge bg-warning text-dark">Pending</span>
+                                            <span class="badge bg-warning text-dark">
+                                                Pending
+                                            </span>
                                         }
                                     </td>
                                 </tr>
@@ -247,7 +332,7 @@
                 @if (currentReport.Results.Count == 0)
                 {
                     <div class="alert alert-warning">
-                        No academic results were found for this report.
+                        No academic results were found for the selected filters.
                     </div>
                 }
             </div>
@@ -259,12 +344,17 @@
     private List<Student> students = new();
     private List<Subject> subjects = new();
     private List<Semester> semesters = new();
+    private List<string> academicYears = new();
 
     private string reportType = "Student";
+    private string selectedAcademicYear = string.Empty;
 
     private int selectedStudentId;
     private int selectedSubjectId;
     private int selectedSemesterId;
+
+    private DateTime? startDate;
+    private DateTime? endDate;
 
     private AcademicReport? currentReport;
 
@@ -290,11 +380,29 @@
                 .AsNoTracking()
                 .OrderByDescending(s => s.StartDate)
                 .ToListAsync();
+
+            academicYears = semesters
+                .Select(s => s.AcademicYear)
+                .Where(y => !string.IsNullOrWhiteSpace(y))
+                .Distinct()
+                .OrderByDescending(y => y)
+                .ToList();
         }
         catch (Exception ex)
         {
-            errorMessage = "Unable to load report information: " + ex.Message;
+            errorMessage =
+                "Unable to load report information: " + ex.Message;
         }
+    }
+
+    private void ClearFilters()
+    {
+        selectedAcademicYear = string.Empty;
+        startDate = null;
+        endDate = null;
+        currentReport = null;
+        errorMessage = string.Empty;
+        successMessage = string.Empty;
     }
 
     private async Task GenerateReport()
@@ -302,6 +410,16 @@
         errorMessage = string.Empty;
         successMessage = string.Empty;
         currentReport = null;
+
+        if (startDate.HasValue &&
+            endDate.HasValue &&
+            startDate.Value.Date > endDate.Value.Date)
+        {
+            errorMessage =
+                "Start date cannot be later than end date.";
+            return;
+        }
+
         isLoading = true;
 
         try
@@ -311,16 +429,31 @@
                 "Student" when selectedStudentId > 0 =>
                     await ReportsService.GetStudentReportAsync(
                         selectedStudentId,
-                        selectedSemesterId > 0 ? selectedSemesterId : null),
+                        selectedSemesterId > 0
+                            ? selectedSemesterId
+                            : null,
+                        selectedAcademicYear,
+                        startDate,
+                        endDate),
 
                 "Subject" when selectedSubjectId > 0 =>
-                    await ReportsService.GetSubjectReportAsync(selectedSubjectId),
+                    await ReportsService.GetSubjectReportAsync(
+                        selectedSubjectId,
+                        selectedAcademicYear,
+                        startDate,
+                        endDate),
 
                 "Semester" when selectedSemesterId > 0 =>
-                    await ReportsService.GetSemesterReportAsync(selectedSemesterId),
+                    await ReportsService.GetSemesterReportAsync(
+                        selectedSemesterId,
+                        startDate,
+                        endDate),
 
                 "Class" =>
-                    await ReportsService.GetClassReportAsync(),
+                    await ReportsService.GetClassReportAsync(
+                        selectedAcademicYear,
+                        startDate,
+                        endDate),
 
                 _ => throw new InvalidOperationException(
                     "Please select the required report information.")
@@ -330,7 +463,8 @@
         }
         catch (Exception ex)
         {
-            errorMessage = "Report generation failed: " + ex.Message;
+            errorMessage =
+                "Report generation failed: " + ex.Message;
         }
         finally
         {
@@ -348,7 +482,8 @@
 
         try
         {
-            var pdfBytes = PdfReportService.GeneratePdf(currentReport);
+            var pdfBytes =
+                PdfReportService.GeneratePdf(currentReport);
 
             var fileName =
                 $"AcademicReport_{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
