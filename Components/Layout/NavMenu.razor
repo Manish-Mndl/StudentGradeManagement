@@ -1,7 +1,6 @@
 ﻿@inject StudentGradeManagement.Services.AuthenticationService AuthService
 @inject NavigationManager Navigation
 
-
 <div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
         <a class="navbar-brand" href="">
@@ -16,13 +15,9 @@
        class="navbar-toggler" />
 
 <div id="nav-scrollable" class="nav-scrollable">
-
     <nav class="nav flex-column">
 
-        <!-- GENERAL -->
-        <div class="nav-section-title">
-            GENERAL
-        </div>
+        <div class="nav-section-title">GENERAL</div>
 
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
@@ -38,10 +33,7 @@
             </NavLink>
         </div>
 
-        <!-- STUDENT MANAGEMENT -->
-        <div class="nav-section-title">
-            STUDENT MANAGEMENT
-        </div>
+        <div class="nav-section-title">STUDENT MANAGEMENT</div>
 
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="students">
@@ -57,10 +49,7 @@
             </NavLink>
         </div>
 
-        <!-- ACADEMIC MANAGEMENT -->
-        <div class="nav-section-title">
-            ACADEMIC MANAGEMENT
-        </div>
+        <div class="nav-section-title">ACADEMIC MANAGEMENT</div>
 
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="programme-management">
@@ -97,10 +86,7 @@
             </NavLink>
         </div>
 
-        <!-- RESULTS AND GRADING -->
-        <div class="nav-section-title">
-            RESULTS &amp; GRADING
-        </div>
+        <div class="nav-section-title">RESULTS &amp; GRADING</div>
 
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="marks">
@@ -130,10 +116,7 @@
             </NavLink>
         </div>
 
-        <!-- REPORTS AND SETTINGS -->
-        <div class="nav-section-title">
-            REPORTS &amp; SETTINGS
-        </div>
+        <div class="nav-section-title">REPORTS &amp; SETTINGS</div>
 
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="student-report">
@@ -149,27 +132,14 @@
             </NavLink>
         </div>
 
-        <!-- DEFAULT DEMO PAGES -->
-        <div class="nav-section-title">
-            DEMO PAGES
-        </div>
+        <div class="nav-section-title">ACCOUNT</div>
 
         <div class="nav-item px-3">
-            <NavLink class="nav-link" href="counter">
-                <span class="bi bi-plus-square me-2"></span>
-                Counter
-            </NavLink>
-        </div>
-
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="weather">
-                <span class="bi bi-cloud-sun me-2"></span>
-                Weather
-            </NavLink>
-        </div>
-        <!-- LOGOUT -->
-        <div class="nav-section-title">
-            ACCOUNT
+            <button class="nav-link"
+                    @onclick="LockApp">
+                <span class="bi bi-lock-fill me-2"></span>
+                Lock Application
+            </button>
         </div>
 
         <div class="nav-item px-3">
@@ -179,12 +149,20 @@
                 Logout
             </button>
         </div>
+
     </nav>
+</div>
+
 @code {
+    private void LockApp()
+    {
+        AuthService.Logout();
+        Navigation.NavigateTo("/login", forceLoad: true);
+    }
+
     private void Logout()
     {
         AuthService.Logout();
         Navigation.NavigateTo("/login", forceLoad: true);
     }
 }
-</div>

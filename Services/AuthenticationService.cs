@@ -16,17 +16,17 @@ public class AuthenticationService
     private const int SaltSize = 16;
     private const int HashSize = 32;
 
-    public async Task<bool> HasUsersAsync()
-    {
-        return await _context.ApplicationUsers.AnyAsync();
-    }
-
     public AuthenticationService(
         ApplicationDbContext context,
         CustomAuthenticationStateProvider authProvider)
     {
         _context = context;
         _authProvider = authProvider;
+    }
+
+    public async Task<bool> HasUsersAsync()
+    {
+        return await _context.ApplicationUsers.AnyAsync();
     }
 
     private static string HashPassword(string password)
@@ -74,6 +74,14 @@ public class AuthenticationService
         {
             return false;
         }
+    }
+
+    private static bool IsValidPin(string pin)
+    {
+        return !string.IsNullOrWhiteSpace(pin)
+            && pin.Length >= 4
+            && pin.Length <= 6
+            && pin.All(char.IsAsciiDigit);
     }
 
     public async Task<bool> SetupInitialAdminAsync(
@@ -160,5 +168,77 @@ public class AuthenticationService
         await _context.SaveChangesAsync();
 
         return true;
+    }
+
+    // Set or change the security PIN after confirming account password.
+    public async Task<bool> SetSecurityPinAsync(
+        string username,
+        string accountPassword,
+        string newPin)
+    {
+        username = username.Trim().ToLowerInvariant();
+
+        var user = await _context.ApplicationUsers
+            .FirstOrDefaultAsync(u => u.Username == username);
+
+        if (user == null || !user.IsActive)
+            return false;
+
+        if (!VerifyPassword(accountPassword, user.PasswordHash))
+            return false;
+
+        if (!IsValidPin(newPin))
+            return false;
+
+        user.PinHash = HashPassword(newPin);
+
+        await _context.SaveChangesAsync();
+
+        return true;
+    }
+
+    // Check whether a security PIN has been configured.
+    public async Task<bool> HasSecurityPinAsync(string username)
+    {
+        username = username.Trim().ToLowerInvariant();
+
+        var user = await _context.ApplicationUsers
+            .FirstOrDefaultAsync(u => u.Username == username);
+
+        return user != null &&
+               user.IsActive &&
+               !string.IsNullOrWhiteSpace(user.PinHash);
+    }
+
+    // Verify the security PIN.
+    public async Task<bool> VerifySecurityPinAsync(
+        string username,
+        string pin)
+    {
+        username = username.Trim().ToLowerInvariant();
+
+        var user = await _context.ApplicationUsers
+            .FirstOrDefaultAsync(u => u.Username == username);
+
+        if (user == null ||
+            !user.IsActive ||
+            string.IsNullOrWhiteSpace(user.PinHash) ||
+            !IsValidPin(pin))
+            return false;
+
+        return VerifyPassword(pin, user.PinHash);
+    }
+
+    // Recover or reset PIN using the account password.
+    public async Task<bool> ResetSecurityPinAsync(
+        string username,
+        string accountPassword,
+        string newPin)
+    {
+        return await SetSecurityPinAsync(
+            username,
+            accountPassword,
+            newPin
+        );
     }
 }

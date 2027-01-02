@@ -18,7 +18,7 @@ public class ApplicationUser
 
     [Required]
     public string PasswordHash { get; set; } = string.Empty;
-
+    public string? PinHash { get; set; }
     [Required]
     [MaxLength(30)]
     public string Role { get; set; } = "Administrator";

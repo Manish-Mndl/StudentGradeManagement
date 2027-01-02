@@ -1,21 +1,23 @@
 ﻿@page "/settings"
 @using Microsoft.AspNetCore.Authorization
-@attribute [Authorize]
+@using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.JSInterop
+@attribute [Authorize]
+
 @inject IJSRuntime JSRuntime
+@inject StudentGradeManagement.Services.AuthenticationService AuthService
+@inject AuthenticationStateProvider AuthProvider
 
 <PageTitle>Settings</PageTitle>
 
 <h3 class="mb-4">Application Settings</h3>
 
-<div class="card shadow-sm p-4">
-
+<!-- APPEARANCE SETTINGS -->
+<div class="card shadow-sm p-4 mb-4">
     <h5>Appearance</h5>
-
     <p>Choose how you want the application to look.</p>
 
     <div class="d-flex gap-3 flex-wrap">
-
         <button class="btn btn-outline-primary"
                 @onclick='() => ChangeTheme("light")'>
             <span class="bi bi-sun"></span>
@@ -27,7 +29,6 @@
             <span class="bi bi-moon"></span>
             Dark Mode
         </button>
-
     </div>
 
     <hr />
@@ -35,12 +36,149 @@
     <p class="mb-0">
         <strong>Current theme:</strong> @currentTheme
     </p>
+</div>
 
+<!-- CHANGE PASSWORD -->
+<div class="card shadow-sm p-4 mb-4">
+    <h5>Change Password</h5>
+    <p>Update your administrator account password.</p>
+
+    <div class="mb-3">
+        <label class="form-label">Current Password</label>
+        <input type="password"
+               class="form-control"
+               @bind="currentPassword"
+               placeholder="Enter current password" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">New Password</label>
+        <input type="password"
+               class="form-control"
+               @bind="newPassword"
+               placeholder="Enter new password" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Confirm New Password</label>
+        <input type="password"
+               class="form-control"
+               @bind="confirmPassword"
+               placeholder="Confirm new password" />
+    </div>
+
+    <button class="btn btn-primary"
+            @onclick="ChangePassword">
+        <span class="bi bi-shield-lock me-2"></span>
+        Update Password
+    </button>
+
+    @if (!string.IsNullOrWhiteSpace(passwordMessage))
+    {
+        <div class="alert @passwordMessageClass mt-3 mb-0">
+            @passwordMessage
+        </div>
+    }
+</div>
+
+<!-- SECURITY PIN -->
+<div class="card shadow-sm p-4 mb-4">
+    <h5>
+        <span class="bi bi-shield-lock me-2"></span>
+        Security PIN
+    </h5>
+
+    <p>
+        Set a 4–6 digit PIN to protect your application.
+        Your account password is required to set or change it.
+    </p>
+
+    <div class="alert alert-info">
+        <strong>PIN status:</strong>
+        @if (pinConfigured)
+        {
+            <span>Security PIN is configured.</span>
+        }
+        else
+        {
+            <span>No security PIN has been configured.</span>
+        }
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Account Password</label>
+        <input type="password"
+               class="form-control"
+               @bind="pinAccountPassword"
+               placeholder="Enter your account password" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">New Security PIN</label>
+        <input type="password"
+               class="form-control"
+               inputmode="numeric"
+               maxlength="6"
+               @bind="newPin"
+               placeholder="Enter 4–6 digit PIN" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Confirm Security PIN</label>
+        <input type="password"
+               class="form-control"
+               inputmode="numeric"
+               maxlength="6"
+               @bind="confirmPin"
+               placeholder="Confirm your PIN" />
+    </div>
+
+    <button class="btn btn-success"
+            @onclick="SavePin">
+        <span class="bi bi-shield-check me-2"></span>
+        @(pinConfigured ? "Change Security PIN" : "Set Security PIN")
+    </button>
+
+    @if (!string.IsNullOrWhiteSpace(pinMessage))
+    {
+        <div class="alert @pinMessageClass mt-3 mb-0">
+            @pinMessage
+        </div>
+    }
 </div>
 
 @code {
-
     private string currentTheme = "light";
+
+    private string currentPassword = "";
+    private string newPassword = "";
+    private string confirmPassword = "";
+
+    private string username = "";
+
+    private string passwordMessage = "";
+    private string passwordMessageClass = "alert-info";
+
+    private string pinAccountPassword = "";
+    private string newPin = "";
+    private string confirmPin = "";
+
+    private bool pinConfigured;
+
+    private string pinMessage = "";
+    private string pinMessageClass = "alert-info";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthProvider.GetAuthenticationStateAsync();
+
+        username = state.User.Identity?.Name ?? "";
+
+        if (!string.IsNullOrWhiteSpace(username))
+        {
+            pinConfigured = await AuthService.HasSecurityPinAsync(username);
+        }
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -73,5 +211,153 @@
         {
             currentTheme = "light";
         }
+    }
+
+    private async Task ChangePassword()
+    {
+        passwordMessage = "";
+
+        if (string.IsNullOrWhiteSpace(currentPassword) ||
+            string.IsNullOrWhiteSpace(newPassword) ||
+            string.IsNullOrWhiteSpace(confirmPassword))
+        {
+            ShowPasswordMessage(
+                "Please complete all password fields.",
+                "alert-warning");
+            return;
+        }
+
+        if (newPassword.Length < 8)
+        {
+            ShowPasswordMessage(
+                "New password must contain at least 8 characters.",
+                "alert-warning");
+            return;
+        }
+
+        if (newPassword != confirmPassword)
+        {
+            ShowPasswordMessage(
+                "New password and confirmation do not match.",
+                "alert-warning");
+            return;
+        }
+
+        if (currentPassword == newPassword)
+        {
+            ShowPasswordMessage(
+                "Your new password must be different.",
+                "alert-warning");
+            return;
+        }
+
+        try
+        {
+            bool success = await AuthService.ChangePasswordAsync(
+                username,
+                currentPassword,
+                newPassword);
+
+            if (success)
+            {
+                ShowPasswordMessage(
+                    "Password changed successfully!",
+                    "alert-success");
+
+                currentPassword = "";
+                newPassword = "";
+                confirmPassword = "";
+            }
+            else
+            {
+                ShowPasswordMessage(
+                    "Current password is incorrect or the account is unavailable.",
+                    "alert-danger");
+            }
+        }
+        catch (Exception)
+        {
+            ShowPasswordMessage(
+                "An error occurred while changing your password.",
+                "alert-danger");
+        }
+    }
+
+    private async Task SavePin()
+    {
+        pinMessage = "";
+
+        if (string.IsNullOrWhiteSpace(pinAccountPassword) ||
+            string.IsNullOrWhiteSpace(newPin) ||
+            string.IsNullOrWhiteSpace(confirmPin))
+        {
+            ShowPinMessage(
+                "Please complete all PIN fields.",
+                "alert-warning");
+            return;
+        }
+
+        if (newPin.Length < 4 ||
+            newPin.Length > 6 ||
+            !newPin.All(char.IsAsciiDigit))
+        {
+            ShowPinMessage(
+                "PIN must contain 4–6 digits only.",
+                "alert-warning");
+            return;
+        }
+
+        if (newPin != confirmPin)
+        {
+            ShowPinMessage(
+                "PIN and confirmation do not match.",
+                "alert-warning");
+            return;
+        }
+
+        try
+        {
+            bool success = await AuthService.SetSecurityPinAsync(
+                username,
+                pinAccountPassword,
+                newPin);
+
+            if (success)
+            {
+                pinConfigured = true;
+
+                ShowPinMessage(
+                    "Security PIN saved successfully!",
+                    "alert-success");
+
+                pinAccountPassword = "";
+                newPin = "";
+                confirmPin = "";
+            }
+            else
+            {
+                ShowPinMessage(
+                    "Incorrect account password or account unavailable.",
+                    "alert-danger");
+            }
+        }
+        catch (Exception)
+        {
+            ShowPinMessage(
+                "An error occurred while saving your security PIN.",
+                "alert-danger");
+        }
+    }
+
+    private void ShowPasswordMessage(string message, string cssClass)
+    {
+        passwordMessage = message;
+        passwordMessageClass = cssClass;
+    }
+
+    private void ShowPinMessage(string message, string cssClass)
+    {
+        pinMessage = message;
+        pinMessageClass = cssClass;
     }
 }

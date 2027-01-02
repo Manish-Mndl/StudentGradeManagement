@@ -1,22 +1,25 @@
 ﻿@page "/login"
 @using Microsoft.AspNetCore.Authorization
-@attribute [AllowAnonymous]
-
-
+@using StudentGradeManagement.Authentication
 @using StudentGradeManagement.Services
 
+@attribute [AllowAnonymous]
+
 @inject AuthenticationService AuthService
+@inject CustomAuthenticationStateProvider AuthProvider
 @inject NavigationManager Navigation
 
 <PageTitle>Login - Student Grade Management</PageTitle>
 
 <div class="container mt-5" style="max-width: 450px;">
     <div class="card shadow p-4">
+
         <h2 class="text-center mb-3">Student Grade Management</h2>
 
         @if (isFirstSetup)
         {
             <h4 class="text-center">Create Administrator Account</h4>
+
             <p class="text-muted text-center">
                 Create your first administrator account.
             </p>
@@ -53,21 +56,91 @@
                    placeholder="Username"
                    @bind="username" />
 
-            <input class="form-control mb-3"
-                   type="password"
-                   placeholder="Password"
-                   @bind="password" />
+            @if (loginMode == "password")
+            {
+                <input class="form-control mb-3"
+                       type="password"
+                       placeholder="Password"
+                       @bind="password" />
 
-            <button class="btn btn-primary w-100"
-                    @onclick="PerformLogin">
-                Login
-            </button>
+                <button class="btn btn-primary w-100 mb-3"
+                        @onclick="PerformLogin">
+                    Login with Password
+                </button>
+
+                <button class="btn btn-outline-secondary w-100 mb-2"
+                        @onclick="ShowPinLogin">
+                    Login with PIN
+                </button>
+            }
+            else if (loginMode == "pin")
+            {
+                <input class="form-control mb-3"
+                       type="password"
+                       inputmode="numeric"
+                       maxlength="6"
+                       placeholder="Enter your 4–6 digit PIN"
+                       @bind="pin" />
+
+                <button class="btn btn-primary w-100 mb-3"
+                        @onclick="PerformPinLogin">
+                    Unlock with PIN
+                </button>
+
+                <button class="btn btn-outline-secondary w-100 mb-2"
+                        @onclick="ShowPasswordLogin">
+                    Back to Password Login
+                </button>
+
+                <button class="btn btn-link w-100"
+                        @onclick="ShowForgotPin">
+                    Forgot PIN?
+                </button>
+            }
+            else if (loginMode == "forgot")
+            {
+                <h5 class="text-center">Reset Security PIN</h5>
+
+                <p class="text-muted text-center">
+                    Verify your account using your current password.
+                </p>
+
+                <input class="form-control mb-3"
+                       type="password"
+                       placeholder="Account password"
+                       @bind="recoveryPassword" />
+
+                <input class="form-control mb-3"
+                       type="password"
+                       inputmode="numeric"
+                       maxlength="6"
+                       placeholder="New PIN (4–6 digits)"
+                       @bind="newPin" />
+
+                <input class="form-control mb-3"
+                       type="password"
+                       inputmode="numeric"
+                       maxlength="6"
+                       placeholder="Confirm new PIN"
+                       @bind="confirmPin" />
+
+                <button class="btn btn-primary w-100 mb-2"
+                        @onclick="ResetPin">
+                    Reset PIN
+                </button>
+
+                <button class="btn btn-outline-secondary w-100"
+                        @onclick="ShowPinLogin">
+                    Back to PIN Login
+                </button>
+            }
         }
 
         @if (!string.IsNullOrWhiteSpace(message))
         {
             <p class="text-danger mt-3">@message</p>
         }
+
     </div>
 </div>
 
@@ -76,7 +149,14 @@
     private string email = string.Empty;
     private string password = string.Empty;
     private string confirmPassword = string.Empty;
+
+    private string pin = string.Empty;
+    private string recoveryPassword = string.Empty;
+    private string newPin = string.Empty;
+    private string confirmPin = string.Empty;
+
     private string message = string.Empty;
+    private string loginMode = "password";
 
     private bool isFirstSetup;
 
@@ -96,10 +176,7 @@
         }
 
         bool created = await AuthService.SetupInitialAdminAsync(
-            username,
-            email,
-            password
-        );
+            username, email, password);
 
         if (!created)
         {
@@ -107,10 +184,7 @@
             return;
         }
 
-        bool loggedIn = await AuthService.LoginAsync(
-            username,
-            password
-        );
+        bool loggedIn = await AuthService.LoginAsync(username, password);
 
         if (loggedIn)
             Navigation.NavigateTo("/");
@@ -122,14 +196,81 @@
     {
         message = string.Empty;
 
-        bool success = await AuthService.LoginAsync(
-            username,
-            password
-        );
+        bool success = await AuthService.LoginAsync(username, password);
 
         if (success)
             Navigation.NavigateTo("/");
         else
             message = "Invalid username or password, or account inactive.";
+    }
+
+    private async Task PerformPinLogin()
+    {
+        message = string.Empty;
+
+        bool validPin = await AuthService.VerifySecurityPinAsync(
+            username.Trim(), pin);
+
+        if (!validPin)
+        {
+            message = "Invalid username or PIN, or no PIN is configured.";
+            return;
+        }
+
+        AuthProvider.SignIn(username.Trim());
+        Navigation.NavigateTo("/");
+    }
+
+    private void ShowPinLogin()
+    {
+        message = string.Empty;
+        pin = string.Empty;
+        loginMode = "pin";
+    }
+
+    private void ShowPasswordLogin()
+    {
+        message = string.Empty;
+        password = string.Empty;
+        loginMode = "password";
+    }
+
+    private void ShowForgotPin()
+    {
+        message = string.Empty;
+        recoveryPassword = string.Empty;
+        newPin = string.Empty;
+        confirmPin = string.Empty;
+        loginMode = "forgot";
+    }
+
+    private async Task ResetPin()
+    {
+        message = string.Empty;
+
+        if (newPin != confirmPin)
+        {
+            message = "PINs do not match.";
+            return;
+        }
+
+        bool success = await AuthService.ResetSecurityPinAsync(
+            username.Trim(),
+            recoveryPassword,
+            newPin);
+
+        if (success)
+        {
+            message = "PIN reset successfully. You can now log in with your new PIN.";
+            pin = string.Empty;
+            recoveryPassword = string.Empty;
+            newPin = string.Empty;
+            confirmPin = string.Empty;
+            loginMode = "pin";
+        }
+        else
+        {
+            message = "PIN reset failed. Check your username, password and PIN.";
+        }
     }
 }
