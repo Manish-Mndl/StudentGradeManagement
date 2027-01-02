@@ -1,10 +1,11 @@
 ﻿@page "/assessments"
-@using Microsoft.AspNetCore.Authorization
-@attribute [Authorize]
 
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Forms
 @using StudentGradeManagement.Models
 @using StudentGradeManagement.Services
-@using Microsoft.AspNetCore.Components.Forms
+
+@attribute [Authorize]
 
 @inject AssessmentService AssessmentService
 
@@ -12,169 +13,226 @@
 
 <div class="container-fluid py-4">
 
-    <div class="mb-4">
-        <h2>Assessment Management</h2>
-        <p class="text-muted mb-0">
-            Create and manage assessments for subject offerings.
-        </p>
-    </div>
-
-    @if (!string.IsNullOrWhiteSpace(message))
-    {
-        <div class="alert alert-success">@message</div>
-    }
-
-    @if (!string.IsNullOrWhiteSpace(errorMessage))
-    {
-        <div class="alert alert-danger">@errorMessage</div>
-    }
-
-    <div class="card shadow-sm mb-4">
-        <div class="card-header">
-            <h5 class="mb-0">
-                @(isEditing ? "Edit Assessment" : "Create New Assessment")
-            </h5>
+    <!-- Page heading and add button -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2>Assessment Management</h2>
+            <p class="text-muted mb-0">
+                Create and manage assessments, maximum marks and weightings.
+            </p>
         </div>
 
-        <div class="card-body">
+        <button class="btn btn-primary"
+                @onclick="StartAdd"
+                disabled="@isSaving">
+            + Add Assessment
+        </button>
+    </div>
 
-            @if (offerings.Count == 0)
-            {
-                <div class="alert alert-warning mb-0">
-                    No subject offerings are available.
-                    Create a subject offering before adding assessments.
-                </div>
-            }
-            else
-            {
-                <EditForm Model="assessmentModel"
-                          OnValidSubmit="SaveAssessmentAsync">
+    <!-- Success message -->
+    @if (!string.IsNullOrWhiteSpace(message))
+    {
+        <div class="alert alert-success alert-dismissible">
+            @message
+            <button type="button"
+                    class="btn-close"
+                    @onclick="ClearMessage">
+            </button>
+        </div>
+    }
 
-                    <DataAnnotationsValidator />
-                    <ValidationSummary class="text-danger" />
+    <!-- Error message -->
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-danger alert-dismissible">
+            @errorMessage
+            <button type="button"
+                    class="btn-close"
+                    @onclick="ClearError">
+            </button>
+        </div>
+    }
 
-                    <div class="row">
+    <!-- Add and edit assessment form -->
+    @if (showForm)
+    {
+        <div class="card shadow-sm mb-4">
 
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Subject Offering</label>
+            <div class="card-header">
+                <h5 class="mb-0">
+                    @(isEditing ? "Edit Assessment" : "Create New Assessment")
+                </h5>
+            </div>
 
-                            <InputSelect class="form-select"
-                                         @bind-Value="assessmentModel.OfferingId">
-                                <option value="0">-- Select Offering --</option>
+            <div class="card-body">
 
-                                @foreach (var offering in offerings)
-                                {
-                                    <option value="@offering.OfferingId">
-                                        @offering.Subject?.SubjectCode -
-                                        @offering.Subject?.SubjectName |
-                                        @offering.Semester?.SemesterName
-                                        (@offering.Semester?.AcademicYear)
-                                    </option>
-                                }
-                            </InputSelect>
-                        </div>
-
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Assessment Name</label>
-
-                            <InputText class="form-control"
-                                       @bind-Value="assessmentModel.AssessmentName"
-                                       placeholder="e.g. Programming Assignment" />
-
-                            <ValidationMessage For="@(() => assessmentModel.AssessmentName)" />
-                        </div>
-
-                        <div class="col-md-4 mb-3">
-                            <label class="form-label">Assessment Type</label>
-
-                            <InputSelect class="form-select"
-                                         @bind-Value="assessmentModel.AssessmentType">
-                                <option value="">-- Select Type --</option>
-                                <option value="Assignment">Assignment</option>
-                                <option value="Practical">Practical</option>
-                                <option value="Presentation">Presentation</option>
-                                <option value="Quiz">Quiz</option>
-                                <option value="Midterm">Midterm Exam</option>
-                                <option value="Final">Final Exam</option>
-                                <option value="Project">Project</option>
-                            </InputSelect>
-
-                            <ValidationMessage For="@(() => assessmentModel.AssessmentType)" />
-                        </div>
-
-                        <div class="col-md-4 mb-3">
-                            <label class="form-label">Maximum Marks</label>
-
-                            <InputNumber class="form-control"
-                                         @bind-Value="assessmentModel.MaximumMarks"
-                                         step="0.01"
-                                         min="0.01"
-                                         max="1000" />
-
-                            <ValidationMessage For="@(() => assessmentModel.MaximumMarks)" />
-                        </div>
-
-                        <div class="col-md-4 mb-3">
-                            <label class="form-label">Weighting (%)</label>
-
-                            <InputNumber class="form-control"
-                                         @bind-Value="assessmentModel.Weighting"
-                                         step="0.01"
-                                         min="0.01"
-                                         max="100" />
-
-                            <ValidationMessage For="@(() => assessmentModel.Weighting)" />
-                        </div>
-
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Assessment Date</label>
-
-                            <InputDate class="form-control"
-                                       @bind-Value="assessmentModel.AssessmentDate" />
-                        </div>
-
+                @if (offerings.Count == 0)
+                {
+                    <div class="alert alert-warning mb-0">
+                        No subject offerings are available.
+                        Create a subject offering before adding assessments.
                     </div>
+                }
+                else
+                {
+                    <EditForm Model="assessmentModel"
+                              OnValidSubmit="SaveAssessmentAsync">
 
-                    <div class="d-flex gap-2">
-                        <button type="submit"
-                                class="btn btn-primary"
-                                disabled="@isSaving">
-                            @(isSaving ? "Saving..." :
-                              isEditing ? "Update Assessment" : "Save Assessment")
-                        </button>
+                        <DataAnnotationsValidator />
+                        <ValidationSummary class="text-danger" />
 
-                        @if (isEditing)
-                        {
+                        <div class="row">
+
+                            <!-- Subject offering -->
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">
+                                    Subject Offering
+                                </label>
+
+                                <InputSelect class="form-select"
+                                             @bind-Value="assessmentModel.OfferingId">
+                                    <option value="0">-- Select Offering --</option>
+
+                                    @foreach (var offering in offerings)
+                                    {
+                                        <option value="@offering.OfferingId">
+                                            @offering.Subject?.SubjectCode -
+                                            @offering.Subject?.SubjectName |
+                                            @offering.Semester?.SemesterName
+                                            (@offering.Semester?.AcademicYear)
+                                        </option>
+                                    }
+                                </InputSelect>
+                            </div>
+
+                            <!-- Assessment name -->
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">
+                                    Assessment Name
+                                </label>
+
+                                <InputText class="form-control"
+                                           @bind-Value="assessmentModel.AssessmentName"
+                                           placeholder="e.g. Programming Assignment" />
+
+                                <ValidationMessage For="@(() => assessmentModel.AssessmentName)" />
+                            </div>
+
+                            <!-- Assessment type -->
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label">
+                                    Assessment Type
+                                </label>
+
+                                <InputSelect class="form-select"
+                                             @bind-Value="assessmentModel.AssessmentType">
+                                    <option value="">-- Select Type --</option>
+                                    <option value="Assignment">Assignment</option>
+                                    <option value="Practical">Practical</option>
+                                    <option value="Presentation">Presentation</option>
+                                    <option value="Quiz">Quiz</option>
+                                    <option value="Midterm">Midterm Exam</option>
+                                    <option value="Final">Final Exam</option>
+                                    <option value="Project">Project</option>
+                                </InputSelect>
+
+                                <ValidationMessage For="@(() => assessmentModel.AssessmentType)" />
+                            </div>
+
+                            <!-- Maximum marks -->
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label">
+                                    Maximum Marks
+                                </label>
+
+                                <InputNumber class="form-control"
+                                             @bind-Value="assessmentModel.MaximumMarks"
+                                             step="0.01"
+                                             min="0.01"
+                                             max="1000" />
+
+                                <ValidationMessage For="@(() => assessmentModel.MaximumMarks)" />
+                            </div>
+
+                            <!-- Weighting -->
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label">
+                                    Weighting (%)
+                                </label>
+
+                                <InputNumber class="form-control"
+                                             @bind-Value="assessmentModel.Weighting"
+                                             step="0.01"
+                                             min="0.01"
+                                             max="100" />
+
+                                <small class="text-muted">
+                                    Total assessment weighting per offering cannot exceed 100%.
+                                </small>
+
+                                <ValidationMessage For="@(() => assessmentModel.Weighting)" />
+                            </div>
+
+                            <!-- Assessment date -->
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">
+                                    Assessment Date
+                                </label>
+
+                                <InputDate class="form-control"
+                                           @bind-Value="assessmentModel.AssessmentDate" />
+                            </div>
+
+                        </div>
+
+                        <!-- Form buttons -->
+                        <div class="d-flex gap-2">
+
+                            <button type="submit"
+                                    class="btn btn-success"
+                                    disabled="@isSaving">
+                                @(isSaving
+                                    ? "Saving..."
+                                    : isEditing
+                                        ? "Update Assessment"
+                                        : "Save Assessment")
+                            </button>
+
                             <button type="button"
                                     class="btn btn-secondary"
-                                    @onclick="CancelEdit"
+                                    @onclick="CancelForm"
                                     disabled="@isSaving">
                                 Cancel
                             </button>
-                        }
-                    </div>
 
-                </EditForm>
-            }
+                        </div>
 
+                    </EditForm>
+                }
+
+            </div>
         </div>
-    </div>
+    }
 
+    <!-- Assessment list -->
     <div class="card shadow-sm">
 
         <div class="card-header">
             <div class="row align-items-center">
+
                 <div class="col-md-6">
                     <h5 class="mb-0">Assessment List</h5>
                 </div>
 
                 <div class="col-md-6 mt-2 mt-md-0">
-                    <input class="form-control"
+                    <input type="text"
+                           class="form-control"
                            placeholder="Search assessment, subject or semester..."
                            @bind="searchTerm"
                            @bind:event="oninput"
                            @bind:after="SearchAsync" />
                 </div>
+
             </div>
         </div>
 
@@ -182,13 +240,17 @@
 
             @if (isLoading)
             {
-                <p class="text-center text-muted">Loading assessments...</p>
+                <p class="text-center text-muted">
+                    Loading assessments...
+                </p>
             }
             else if (assessments.Count == 0)
             {
-                <p class="text-center text-muted py-4">
-                    No assessments found.
-                </p>
+                <div class="text-center py-4">
+                    <p class="text-muted mb-0">
+                        No assessments found.
+                    </p>
+                </div>
             }
             else
             {
@@ -218,6 +280,7 @@
                                         <strong>
                                             @assessment.SubjectOffering?.Subject?.SubjectCode
                                         </strong>
+
                                         <div class="small text-muted">
                                             @assessment.SubjectOffering?.Subject?.SubjectName
                                         </div>
@@ -225,6 +288,7 @@
 
                                     <td>
                                         @assessment.SubjectOffering?.Semester?.SemesterName
+
                                         <div class="small text-muted">
                                             @assessment.SubjectOffering?.Semester?.AcademicYear
                                         </div>
@@ -234,9 +298,13 @@
 
                                     <td>@assessment.AssessmentType</td>
 
-                                    <td>@assessment.MaximumMarks.ToString("0.##")</td>
+                                    <td>
+                                        @assessment.MaximumMarks.ToString("0.##")
+                                    </td>
 
-                                    <td>@assessment.Weighting.ToString("0.##")%</td>
+                                    <td>
+                                        @assessment.Weighting.ToString("0.##")%
+                                    </td>
 
                                     <td>
                                         @(assessment.AssessmentDate?.ToString("dd MMM yyyy") ?? "Not set")
@@ -244,12 +312,14 @@
 
                                     <td>
                                         <button class="btn btn-sm btn-warning me-1"
-                                                @onclick="() => StartEdit(assessment)">
+                                                @onclick="() => StartEdit(assessment)"
+                                                disabled="@isSaving">
                                             Edit
                                         </button>
 
                                         <button class="btn btn-sm btn-danger"
-                                                @onclick="() => AskDelete(assessment)">
+                                                @onclick="() => AskDelete(assessment)"
+                                                disabled="@isSaving">
                                             Delete
                                         </button>
                                     </td>
@@ -270,12 +340,16 @@
         </div>
     </div>
 
+    <!-- Delete confirmation -->
     @if (assessmentToDelete != null)
     {
         <div class="card border-danger mt-3">
+
             <div class="card-body">
 
-                <h5 class="text-danger">Confirm Deletion</h5>
+                <h5 class="text-danger">
+                    Confirm Deletion
+                </h5>
 
                 <p>
                     Are you sure you want to delete
@@ -289,11 +363,12 @@
                 <button class="btn btn-danger me-2"
                         @onclick="DeleteAssessmentAsync"
                         disabled="@isSaving">
-                    Confirm Delete
+                    @(isSaving ? "Deleting..." : "Confirm Delete")
                 </button>
 
                 <button class="btn btn-secondary"
-                        @onclick="CancelDelete">
+                        @onclick="CancelDelete"
+                        disabled="@isSaving">
                     Cancel
                 </button>
 
@@ -307,12 +382,13 @@
     // Assessment records displayed in the table.
     private List<Assessment> assessments = new();
 
-    // Available subject offerings for the dropdown.
+    // Subject offerings available in the selection dropdown.
     private List<SubjectOffering> offerings = new();
 
-    // Model used by the add/edit form.
+    // Model used by the add and edit form.
     private Assessment assessmentModel = new();
 
+    // Assessment selected for deletion.
     private Assessment? assessmentToDelete;
 
     // Search and feedback messages.
@@ -320,17 +396,23 @@
     private string message = string.Empty;
     private string errorMessage = string.Empty;
 
-    // Page state.
+    // Controls the page and form states.
+    private bool showForm;
     private bool isLoading = true;
     private bool isSaving;
     private bool isEditing;
 
-    // Load data when the page first opens.
+    /// <summary>
+    /// Loads assessment information when the page opens.
+    /// </summary>
     protected override async Task OnInitializedAsync()
     {
         await LoadPageDataAsync();
     }
 
+    /// <summary>
+    /// Loads subject offerings and assessment records.
+    /// </summary>
     private async Task LoadPageDataAsync()
     {
         isLoading = true;
@@ -351,17 +433,22 @@
         }
     }
 
-    // Prepare a blank form for a new assessment.
+    /// <summary>
+    /// Opens a blank form for creating a new assessment.
+    /// </summary>
     private void StartAdd()
     {
         ClearFeedback();
 
         assessmentModel = new Assessment();
         isEditing = false;
+        showForm = true;
         assessmentToDelete = null;
     }
 
-    // Copy the selected record into the form.
+    /// <summary>
+    /// Loads the selected assessment into the editing form.
+    /// </summary>
     private void StartEdit(Assessment assessment)
     {
         ClearFeedback();
@@ -378,10 +465,13 @@
         };
 
         isEditing = true;
+        showForm = true;
         assessmentToDelete = null;
     }
 
-    // Validate and save an assessment.
+    /// <summary>
+    /// Validates and saves a new or existing assessment.
+    /// </summary>
     private async Task SaveAssessmentAsync()
     {
         if (isSaving)
@@ -416,6 +506,7 @@
 
             assessmentModel = new Assessment();
             isEditing = false;
+            showForm = false;
 
             await RefreshAssessmentsAsync();
         }
@@ -429,7 +520,9 @@
         }
     }
 
-    // Search by assessment, subject or semester.
+    /// <summary>
+    /// Searches by assessment name, type, subject or semester.
+    /// </summary>
     private async Task SearchAsync()
     {
         try
@@ -445,7 +538,9 @@
         }
     }
 
-    // Refresh the table without removing the search filter.
+    /// <summary>
+    /// Refreshes the table while retaining the current search.
+    /// </summary>
     private async Task RefreshAssessmentsAsync()
     {
         assessments = string.IsNullOrWhiteSpace(searchTerm)
@@ -453,14 +548,20 @@
             : await AssessmentService.SearchAssessmentsAsync(searchTerm);
     }
 
-    // Open the delete confirmation.
+    /// <summary>
+    /// Opens the confirmation panel for deleting an assessment.
+    /// </summary>
     private void AskDelete(Assessment assessment)
     {
         ClearFeedback();
+
         assessmentToDelete = assessment;
+        showForm = false;
     }
 
-    // Delete only when the service confirms it is safe.
+    /// <summary>
+    /// Deletes an assessment if the service confirms it is safe.
+    /// </summary>
     private async Task DeleteAssessmentAsync()
     {
         if (assessmentToDelete == null || isSaving)
@@ -480,6 +581,7 @@
             {
                 errorMessage =
                     "This assessment cannot be deleted because it has recorded student marks or no longer exists.";
+
                 return;
             }
 
@@ -498,21 +600,47 @@
         }
     }
 
-    private void CancelEdit()
+    /// <summary>
+    /// Closes the add or edit form without saving.
+    /// </summary>
+    private void CancelForm()
     {
+        if (isSaving)
+        {
+            return;
+        }
+
         assessmentModel = new Assessment();
         isEditing = false;
+        showForm = false;
         ClearFeedback();
     }
 
+    /// <summary>
+    /// Closes the deletion confirmation.
+    /// </summary>
     private void CancelDelete()
     {
-        assessmentToDelete = null;
+        if (!isSaving)
+        {
+            assessmentToDelete = null;
+        }
     }
 
+    // Clear all feedback messages.
     private void ClearFeedback()
     {
         message = string.Empty;
+        errorMessage = string.Empty;
+    }
+
+    private void ClearMessage()
+    {
+        message = string.Empty;
+    }
+
+    private void ClearError()
+    {
         errorMessage = string.Empty;
     }
 }
