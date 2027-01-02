@@ -73,6 +73,7 @@ public class StudentService
     }
 
     // Update an existing student
+
     public async Task UpdateStudentAsync(Student student)
     {
         var existingStudent = await _context.Students
@@ -95,9 +96,20 @@ public class StudentService
                 "This student number already belongs to another student.");
         }
 
-        existingStudent.StudentNumber = student.StudentNumber;
-        existingStudent.FullName = student.FullName;
-        existingStudent.Email = student.Email;
+        bool duplicateEmail = await _context.Students
+            .AnyAsync(s =>
+                s.Email == student.Email &&
+                s.StudentId != student.StudentId);
+
+        if (duplicateEmail)
+        {
+            throw new InvalidOperationException(
+                "This email address already belongs to another student.");
+        }
+
+        existingStudent.StudentNumber = student.StudentNumber.Trim();
+        existingStudent.FullName = student.FullName.Trim();
+        existingStudent.Email = student.Email.Trim();
         existingStudent.Phone = student.Phone;
         existingStudent.DateOfBirth = student.DateOfBirth;
         existingStudent.Address = student.Address;
@@ -107,6 +119,7 @@ public class StudentService
 
         await _context.SaveChangesAsync();
     }
+
 
     // Deactivate a student instead of permanently deleting their record
     public async Task DeactivateStudentAsync(int studentId)
