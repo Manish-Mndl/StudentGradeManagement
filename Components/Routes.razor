@@ -1,13 +1,27 @@
 ﻿
-<Router AppAssembly="typeof(MauiProgram).Assembly"
-        NotFoundPage="typeof(Pages.NotFound)">
+@using Microsoft.AspNetCore.Components.Authorization
 
-    <Found Context="routeData">
-        <RouteView RouteData="routeData"
-                   DefaultLayout="typeof(Layout.MainLayout)" />
+<CascadingAuthenticationState>
+    <Router AppAssembly="typeof(MauiProgram).Assembly"
+            NotFoundPage="typeof(Pages.NotFound)">
 
-        <FocusOnNavigate RouteData="routeData"
-                         Selector="h1" />
-    </Found>
+        <Found Context="routeData">
+            <AuthorizeRouteView RouteData="routeData"
+                                DefaultLayout="typeof(Layout.MainLayout)">
 
-</Router>
+                <NotAuthorized>
+                    <RedirectToLogin />
+                </NotAuthorized>
+
+                <Authorizing>
+                    <p>Checking authentication...</p>
+                </Authorizing>
+
+            </AuthorizeRouteView>
+
+            <FocusOnNavigate RouteData="routeData"
+                             Selector="h1" />
+        </Found>
+
+    </Router>
+</CascadingAuthenticationState>

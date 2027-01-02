@@ -1,5 +1,135 @@
-﻿<h3>Login</h3>
+﻿@page "/login"
+@using Microsoft.AspNetCore.Authorization
+@attribute [AllowAnonymous]
+
+
+@using StudentGradeManagement.Services
+
+@inject AuthenticationService AuthService
+@inject NavigationManager Navigation
+
+<PageTitle>Login - Student Grade Management</PageTitle>
+
+<div class="container mt-5" style="max-width: 450px;">
+    <div class="card shadow p-4">
+        <h2 class="text-center mb-3">Student Grade Management</h2>
+
+        @if (isFirstSetup)
+        {
+            <h4 class="text-center">Create Administrator Account</h4>
+            <p class="text-muted text-center">
+                Create your first administrator account.
+            </p>
+
+            <input class="form-control mb-3"
+                   placeholder="Username"
+                   @bind="username" />
+
+            <input class="form-control mb-3"
+                   type="email"
+                   placeholder="Email"
+                   @bind="email" />
+
+            <input class="form-control mb-3"
+                   type="password"
+                   placeholder="Password (minimum 8 characters)"
+                   @bind="password" />
+
+            <input class="form-control mb-3"
+                   type="password"
+                   placeholder="Confirm password"
+                   @bind="confirmPassword" />
+
+            <button class="btn btn-primary w-100"
+                    @onclick="CreateAdmin">
+                Create Administrator
+            </button>
+        }
+        else
+        {
+            <h4 class="text-center">Administrator Login</h4>
+
+            <input class="form-control mb-3"
+                   placeholder="Username"
+                   @bind="username" />
+
+            <input class="form-control mb-3"
+                   type="password"
+                   placeholder="Password"
+                   @bind="password" />
+
+            <button class="btn btn-primary w-100"
+                    @onclick="PerformLogin">
+                Login
+            </button>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(message))
+        {
+            <p class="text-danger mt-3">@message</p>
+        }
+    </div>
+</div>
 
 @code {
+    private string username = string.Empty;
+    private string email = string.Empty;
+    private string password = string.Empty;
+    private string confirmPassword = string.Empty;
+    private string message = string.Empty;
 
+    private bool isFirstSetup;
+
+    protected override async Task OnInitializedAsync()
+    {
+        isFirstSetup = !await AuthService.HasUsersAsync();
+    }
+
+    private async Task CreateAdmin()
+    {
+        message = string.Empty;
+
+        if (password != confirmPassword)
+        {
+            message = "Passwords do not match.";
+            return;
+        }
+
+        bool created = await AuthService.SetupInitialAdminAsync(
+            username,
+            email,
+            password
+        );
+
+        if (!created)
+        {
+            message = "Account creation failed. Check your details.";
+            return;
+        }
+
+        bool loggedIn = await AuthService.LoginAsync(
+            username,
+            password
+        );
+
+        if (loggedIn)
+            Navigation.NavigateTo("/");
+        else
+            message = "Account created, but login failed. Please log in.";
+    }
+
+    private async Task PerformLogin()
+    {
+        message = string.Empty;
+
+        bool success = await AuthService.LoginAsync(
+            username,
+            password
+        );
+
+        if (success)
+            Navigation.NavigateTo("/");
+        else
+            message = "Invalid username or password, or account inactive.";
+    }
 }

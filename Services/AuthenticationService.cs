@@ -16,6 +16,11 @@ public class AuthenticationService
     private const int SaltSize = 16;
     private const int HashSize = 32;
 
+    public async Task<bool> HasUsersAsync()
+    {
+        return await _context.ApplicationUsers.AnyAsync();
+    }
+
     public AuthenticationService(
         ApplicationDbContext context,
         CustomAuthenticationStateProvider authProvider)
