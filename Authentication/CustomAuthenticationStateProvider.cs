@@ -7,44 +7,49 @@ namespace StudentGradeManagement.Authentication;
 public class CustomAuthenticationStateProvider
     : AuthenticationStateProvider
 {
-    private ClaimsPrincipal _currentUser =
-        new ClaimsPrincipal(new ClaimsIdentity());
+    private AuthenticationState _currentState =
+        new AuthenticationState(
+            new ClaimsPrincipal(new ClaimsIdentity())
+        );
 
     public override Task<AuthenticationState>
         GetAuthenticationStateAsync()
     {
-        return Task.FromResult(
-            new AuthenticationState(_currentUser)
-        );
+        return Task.FromResult(_currentState);
     }
 
     public void SignIn(string username)
     {
         var claims = new[]
         {
-            new Claim(ClaimTypes.Name, username)
+            new Claim(ClaimTypes.Name, username),
+            new Claim(ClaimTypes.Role, "Administrator")
         };
 
         var identity = new ClaimsIdentity(
             claims,
-            authenticationType: "CustomAuthentication"
+            "CustomAuthentication"
         );
 
-        _currentUser = new ClaimsPrincipal(identity);
+        var user = new ClaimsPrincipal(identity);
+
+        _currentState = new AuthenticationState(user);
 
         NotifyAuthenticationStateChanged(
-            GetAuthenticationStateAsync()
+            Task.FromResult(_currentState)
         );
     }
 
     public void SignOut()
     {
-        _currentUser = new ClaimsPrincipal(
+        var user = new ClaimsPrincipal(
             new ClaimsIdentity()
         );
 
+        _currentState = new AuthenticationState(user);
+
         NotifyAuthenticationStateChanged(
-            GetAuthenticationStateAsync()
+            Task.FromResult(_currentState)
         );
     }
 }

@@ -61,6 +61,7 @@ namespace StudentGradeManagement
             // Register application services
             builder.Services.AddScoped<StudentService>();
             builder.Services.AddScoped<ProgrammeService>();
+            builder.Services.AddScoped<AuthenticationService>();
             builder.Services.AddScoped<SubjectService>();
             builder.Services.AddScoped<SemesterService>();
             builder.Services.AddScoped<SubjectOfferingService>();
@@ -70,6 +71,7 @@ namespace StudentGradeManagement
             builder.Services.AddScoped<GradingSchemeService>();
             builder.Services.AddScoped<GradeCalculationService>();
             builder.Services.AddScoped<DashboardService>();
+
 
 #if DEBUG
             builder.Services.AddBlazorWebViewDeveloperTools();
