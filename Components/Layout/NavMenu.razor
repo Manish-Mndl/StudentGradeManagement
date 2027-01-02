@@ -2,148 +2,168 @@
 <div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
         <a class="navbar-brand" href="">
-            StudentGradeManagement
+            <span class="bi bi-mortarboard-fill me-2"></span>
+            Student Grade Management
         </a>
     </div>
 </div>
 
-<input type="checkbox" title="Navigation menu" class="navbar-toggler" />
+<input type="checkbox"
+       title="Navigation menu"
+       class="navbar-toggler" />
 
 <div id="nav-scrollable" class="nav-scrollable">
+
     <nav class="nav flex-column">
 
-        <!-- Home -->
+        <!-- GENERAL -->
+        <div class="nav-section-title">
+            GENERAL
+        </div>
+
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span>
+                <span class="bi bi-house-door-fill me-2"></span>
                 Home
             </NavLink>
         </div>
 
-        <!-- Default Pages -->
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="dashboard">
+                <span class="bi bi-speedometer2 me-2"></span>
+                Dashboard
+            </NavLink>
+        </div>
+
+        <!-- STUDENT MANAGEMENT -->
+        <div class="nav-section-title">
+            STUDENT MANAGEMENT
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="students">
+                <span class="bi bi-people-fill me-2"></span>
+                Students
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="enrollments">
+                <span class="bi bi-person-check-fill me-2"></span>
+                Enrolments
+            </NavLink>
+        </div>
+
+        <!-- ACADEMIC MANAGEMENT -->
+        <div class="nav-section-title">
+            ACADEMIC MANAGEMENT
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="programme-management">
+                <span class="bi bi-mortarboard-fill me-2"></span>
+                Programmes
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="subjects">
+                <span class="bi bi-book me-2"></span>
+                Subjects
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="semesters">
+                <span class="bi bi-calendar3 me-2"></span>
+                Semesters
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="subject-offerings">
+                <span class="bi bi-journal-bookmark me-2"></span>
+                Subject Offerings
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="assessments">
+                <span class="bi bi-clipboard-check me-2"></span>
+                Assessments
+            </NavLink>
+        </div>
+
+        <!-- RESULTS AND GRADING -->
+        <div class="nav-section-title">
+            RESULTS &amp; GRADING
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="marks">
+                <span class="bi bi-journal-check me-2"></span>
+                Marks
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="grading-schemes">
+                <span class="bi bi-award me-2"></span>
+                Grading Schemes
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="grade-results">
+                <span class="bi bi-calculator me-2"></span>
+                Grade Results
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="student-performance">
+                <span class="bi bi-bar-chart-line me-2"></span>
+                Student Performance
+            </NavLink>
+        </div>
+
+        <!-- REPORTS AND SETTINGS -->
+        <div class="nav-section-title">
+            REPORTS &amp; SETTINGS
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="student-report">
+                <span class="bi bi-file-earmark-pdf me-2"></span>
+                Student Reports
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="settings">
+                <span class="bi bi-gear-fill me-2"></span>
+                Settings
+            </NavLink>
+        </div>
+
+        <!-- DEFAULT DEMO PAGES -->
+        <div class="nav-section-title">
+            DEMO PAGES
+        </div>
+
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="counter">
-                <span class="bi bi-plus-square-fill-nav-menu" aria-hidden="true"></span>
+                <span class="bi bi-plus-square me-2"></span>
                 Counter
             </NavLink>
         </div>
 
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="weather">
-                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span>
+                <span class="bi bi-cloud-sun me-2"></span>
                 Weather
             </NavLink>
         </div>
 
-        <!-- Dashboard -->
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="dashboard">
-                <span class="bi bi-speedometer2" aria-hidden="true"></span>
-                Dashboard
-            </NavLink>
-        </div>
-
-        <!-- Student Management -->
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="students">
-                <span class="bi bi-people-fill-nav-menu" aria-hidden="true"></span>
-                Student Management
-            </NavLink>
-        </div>
-
-        <!-- Programme Management -->
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="programme-management">
-                <span class="bi bi-mortarboard-fill-nav-menu" aria-hidden="true"></span>
-                Programme Management
-            </NavLink>
-        </div>
-
-        <!-- Subject Management -->
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="subjects">
-                <span class="bi bi-book" aria-hidden="true"></span>
-                Subject Management
-            </NavLink>
-        </div>
-
-        <!-- Semester Management -->
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="semesters">
-                <span class="bi bi-calendar3" aria-hidden="true"></span>
-                Semester Management
-            </NavLink>
-        </div>
-
-        <!-- Subject Offerings -->
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="subject-offerings">
-                <span class="bi bi-journal-bookmark" aria-hidden="true"></span>
-                Subject Offerings
-            </NavLink>
-        </div>
-
-        <!-- Assessment Management -->
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="assessments">
-                <span class="bi bi-clipboard-check" aria-hidden="true"></span>
-                Assessment Management
-            </NavLink>
-        </div>
-
-        <!-- Enrolment Management -->
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="enrollments">
-                <span class="bi bi-person-check-fill-nav-menu" aria-hidden="true"></span>
-                Enrolment Management
-            </NavLink>
-        </div>
-
-        <!-- Marks Management -->
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="marks">
-                <span class="bi bi-journal-check-nav-menu" aria-hidden="true"></span>
-                Marks Management
-            </NavLink>
-        </div>
-
-        <!-- Grading Schemes -->
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="grading-schemes">
-                <span class="bi bi-award" aria-hidden="true"></span>
-                Grading Schemes
-            </NavLink>
-        </div>
-
-        <!-- Grade Results -->
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="grade-results">
-                <span class="bi bi-calculator" aria-hidden="true"></span>
-                Grade Results
-            </NavLink>
-        </div>
-
-        <!-- Student Performance -->
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="student-performance">
-                <span class="bi bi-bar-chart-line" aria-hidden="true"></span>
-                Student Performance
-            </NavLink>
-        </div>
-
-        <!-- Student Reports -->
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="student-report">
-                <span class="bi bi-file-earmark-pdf" aria-hidden="true"></span>
-                Student Reports
-            </NavLink>
-        </div>
-         
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="settings">
-                <span class="bi bi-gear-fill" aria-hidden="true"></span>
-                Settings
-            </NavLink>
-        </div>
     </nav>
 </div>

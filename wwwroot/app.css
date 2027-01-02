@@ -138,3 +138,74 @@ body.dark-theme {
     body.dark-theme label {
         color: #f5f5f5;
     }
+
+
+/* Navigation section headings */
+.nav-section-title {
+    padding: 20px 16px 8px 24px;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: #9ca3af;
+    line-height: 1.4;
+}
+
+/* Navigation links */
+.nav-scrollable .nav-link {
+    display: flex;
+    align-items: center;
+    padding: 9px 14px;
+    margin: 2px 10px;
+    border-radius: 7px;
+    color: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    transition: background-color 0.2s ease;
+}
+
+    /* Navigation icons */
+    .nav-scrollable .nav-link span {
+        font-size: 15px;
+        min-width: 22px;
+    }
+
+    /* Hover effect */
+    .nav-scrollable .nav-link:hover {
+        background-color: rgba(128, 128, 128, 0.15);
+    }
+
+    /* Active navigation link */
+    .nav-scrollable .nav-link.active {
+        background-color: #0d6efd;
+        color: white;
+        font-weight: 600;
+    }
+
+/* Navigation brand */
+.navbar-brand {
+    display: block;
+    font-weight: 800;
+    font-size: 17px;
+    line-height: 1.4;
+    white-space: normal;
+    overflow: visible;
+    padding-top: 10px;
+    padding-bottom: 10px;
+}
+
+/* Give the top brand area enough room */
+.top-row {
+    min-height: 65px;
+    height: auto;
+    padding-right: 12px;
+}
+
+    /* Keep the brand text fully visible */
+    .top-row .container-fluid {
+        min-width: 0;
+    }
+
+    .top-row .navbar-brand {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }

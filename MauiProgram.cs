@@ -1,14 +1,17 @@
 ﻿
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.AspNetCore.Components.Authorization;
+using StudentGradeManagement.Authentication;
 using StudentGradeManagement.Data;
 using StudentGradeManagement.Services;
+using System.Diagnostics;
 
 namespace StudentGradeManagement
 {
     public static class MauiProgram
     {
-        public static MauiApp  CreateMauiApp()
+        public static MauiApp CreateMauiApp()
         {
             var builder = MauiApp.CreateBuilder();
 
@@ -29,6 +32,10 @@ namespace StudentGradeManagement
                 "studentgrades.db"
             );
 
+            // Display database location in Visual Studio Output
+            Console.WriteLine("MY DATABASE PATH IS: " + databasePath);
+            Debug.WriteLine("MY DATABASE PATH IS: " + databasePath);
+
             // Register Entity Framework Core with SQLite
             builder.Services.AddDbContext<ApplicationDbContext>(
                 options =>
@@ -42,29 +49,27 @@ namespace StudentGradeManagement
             // Register Blazor WebView
             builder.Services.AddMauiBlazorWebView();
 
-            //Register application services
-            builder.Services.AddScoped<StudentGradeManagement.Services.StudentService>();
+            // Register authentication services
+            builder.Services.AddAuthorizationCore();
 
+            builder.Services.AddScoped<CustomAuthenticationStateProvider>();
+
+            builder.Services.AddScoped<AuthenticationStateProvider>(
+                provider => provider.GetRequiredService<CustomAuthenticationStateProvider>()
+            );
+
+            // Register application services
+            builder.Services.AddScoped<StudentService>();
             builder.Services.AddScoped<ProgrammeService>();
-
             builder.Services.AddScoped<SubjectService>();
-
             builder.Services.AddScoped<SemesterService>();
-
             builder.Services.AddScoped<SubjectOfferingService>();
-
             builder.Services.AddScoped<AssessmentService>();
-
             builder.Services.AddScoped<EnrollmentService>();
-
             builder.Services.AddScoped<MarkService>();
-
             builder.Services.AddScoped<GradingSchemeService>();
-
             builder.Services.AddScoped<GradeCalculationService>();
-
             builder.Services.AddScoped<DashboardService>();
-
 
 #if DEBUG
             builder.Services.AddBlazorWebViewDeveloperTools();

@@ -394,8 +394,19 @@
 
     private async Task<bool> ConfirmDelete(string prompt)
     {
-        // Uses the browser confirmation dialog.
-        return await JSRuntime.InvokeAsync<bool>("confirm", prompt);
+        try
+        {
+            // Display the confirmation dialog.
+            return await JSRuntime.InvokeAsync<bool>("confirm", prompt);
+        }
+        catch (Exception)
+        {
+            ShowMessage(
+                "Unable to display the confirmation dialog. Please try again.",
+                true);
+
+            return false;
+        }
     }
 
     private void ShowMessage(string text, bool error)

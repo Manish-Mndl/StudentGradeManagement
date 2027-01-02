@@ -7,21 +7,25 @@
 <h3 class="mb-4">Application Settings</h3>
 
 <div class="card shadow-sm p-4">
+
     <h5>Appearance</h5>
+
     <p>Choose how you want the application to look.</p>
 
     <div class="d-flex gap-3 flex-wrap">
+
         <button class="btn btn-outline-primary"
-                @onclick="() => ChangeTheme(" light")">
+                @onclick='() => ChangeTheme("light")'>
             <span class="bi bi-sun"></span>
             Light Mode
         </button>
 
         <button class="btn btn-outline-dark"
-                @onclick="() => ChangeTheme(" dark")">
+                @onclick='() => ChangeTheme("dark")'>
             <span class="bi bi-moon"></span>
             Dark Mode
         </button>
+
     </div>
 
     <hr />
@@ -29,27 +33,43 @@
     <p class="mb-0">
         <strong>Current theme:</strong> @currentTheme
     </p>
+
 </div>
 
 @code {
+
     private string currentTheme = "light";
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
-            currentTheme = await JSRuntime.InvokeAsync<string>(
-                "themeManager.getTheme");
+            try
+            {
+                currentTheme = await JSRuntime.InvokeAsync<string>(
+                    "themeManager.getTheme");
 
-            StateHasChanged();
+                StateHasChanged();
+            }
+            catch (JSException)
+            {
+                currentTheme = "light";
+            }
         }
     }
 
     private async Task ChangeTheme(string theme)
     {
-        await JSRuntime.InvokeVoidAsync(
-            "themeManager.setTheme", theme);
+        try
+        {
+            await JSRuntime.InvokeVoidAsync(
+                "themeManager.setTheme", theme);
 
-        currentTheme = theme;
+            currentTheme = theme;
+        }
+        catch (JSException)
+        {
+            currentTheme = "light";
+        }
     }
 }
