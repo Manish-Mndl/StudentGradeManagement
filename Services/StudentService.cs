@@ -5,6 +5,10 @@ using StudentGradeManagement.Models;
 
 namespace StudentGradeManagement.Services;
 
+/// <summary>
+/// Handles student-related database operations, including
+/// registration, searching, updating, deactivation and deletion.
+/// </summary>
 public class StudentService
 {
     private readonly ApplicationDbContext _context;
@@ -14,7 +18,9 @@ public class StudentService
         _context = context;
     }
 
-    // Get all students
+    /// <summary>
+    /// Retrieves all students with their associated programme details.
+    /// </summary>
     public async Task<List<Student>> GetAllStudentsAsync()
     {
         return await _context.Students
@@ -24,7 +30,10 @@ public class StudentService
             .ToListAsync();
     }
 
-    // Search students by name or student number
+    /// <summary>
+    /// Searches students by name, student number or email address.
+    /// Returns all students when the search term is empty.
+    /// </summary>
     public async Task<List<Student>> SearchStudentsAsync(string searchTerm)
     {
         if (string.IsNullOrWhiteSpace(searchTerm))
@@ -45,7 +54,9 @@ public class StudentService
             .ToListAsync();
     }
 
-    // Get a student using their ID
+    /// <summary>
+    /// Retrieves a single student using their unique ID.
+    /// </summary>
     public async Task<Student?> GetStudentByIdAsync(int studentId)
     {
         return await _context.Students
@@ -53,18 +64,45 @@ public class StudentService
             .FirstOrDefaultAsync(s => s.StudentId == studentId);
     }
 
-    // Add a new student
+    /// <summary>
+    /// Adds a new student after checking for duplicate
+    /// student numbers and email addresses.
+    /// </summary>
     public async Task AddStudentAsync(Student student)
     {
-        bool exists = await _context.Students
+        ArgumentNullException.ThrowIfNull(student);
+
+        student.StudentNumber = student.StudentNumber?.Trim() ?? string.Empty;
+        student.FullName = student.FullName?.Trim() ?? string.Empty;
+        student.Email = student.Email?.Trim() ?? string.Empty;
+
+        if (string.IsNullOrWhiteSpace(student.StudentNumber) ||
+            string.IsNullOrWhiteSpace(student.FullName) ||
+            string.IsNullOrWhiteSpace(student.Email))
+        {
+            throw new InvalidOperationException(
+                "Student number, full name and email are required.");
+        }
+
+        bool numberExists = await _context.Students
             .AnyAsync(s => s.StudentNumber == student.StudentNumber);
 
-        if (exists)
+        if (numberExists)
         {
             throw new InvalidOperationException(
                 "This student number already exists.");
         }
 
+        bool emailExists = await _context.Students
+            .AnyAsync(s => s.Email == student.Email);
+
+        if (emailExists)
+        {
+            throw new InvalidOperationException(
+                "This email address is already registered.");
+        }
+
+        // Ensure EF Core creates a new student record.
         student.StudentId = 0;
         student.Programme = null;
 
@@ -72,10 +110,32 @@ public class StudentService
         await _context.SaveChangesAsync();
     }
 
-    // Update an existing student
-
+    /// <summary>
+    /// Updates an existing student while preserving data
+    /// such as their profile picture.
+    /// </summary>
     public async Task UpdateStudentAsync(Student student)
     {
+        ArgumentNullException.ThrowIfNull(student);
+
+        if (student.StudentId <= 0)
+        {
+            throw new InvalidOperationException(
+                "A valid student ID is required.");
+        }
+
+        student.StudentNumber = student.StudentNumber?.Trim() ?? string.Empty;
+        student.FullName = student.FullName?.Trim() ?? string.Empty;
+        student.Email = student.Email?.Trim() ?? string.Empty;
+
+        if (string.IsNullOrWhiteSpace(student.StudentNumber) ||
+            string.IsNullOrWhiteSpace(student.FullName) ||
+            string.IsNullOrWhiteSpace(student.Email))
+        {
+            throw new InvalidOperationException(
+                "Student number, full name and email are required.");
+        }
+
         var existingStudent = await _context.Students
             .FirstOrDefaultAsync(s => s.StudentId == student.StudentId);
 
@@ -85,6 +145,7 @@ public class StudentService
                 "Student record was not found.");
         }
 
+        // Prevent duplicate student numbers.
         bool duplicateNumber = await _context.Students
             .AnyAsync(s =>
                 s.StudentNumber == student.StudentNumber &&
@@ -96,6 +157,7 @@ public class StudentService
                 "This student number already belongs to another student.");
         }
 
+        // Prevent duplicate email addresses.
         bool duplicateEmail = await _context.Students
             .AnyAsync(s =>
                 s.Email == student.Email &&
@@ -107,9 +169,10 @@ public class StudentService
                 "This email address already belongs to another student.");
         }
 
-        existingStudent.StudentNumber = student.StudentNumber.Trim();
-        existingStudent.FullName = student.FullName.Trim();
-        existingStudent.Email = student.Email.Trim();
+        // Update the student's personal and academic details.
+        existingStudent.StudentNumber = student.StudentNumber;
+        existingStudent.FullName = student.FullName;
+        existingStudent.Email = student.Email;
         existingStudent.Phone = student.Phone;
         existingStudent.DateOfBirth = student.DateOfBirth;
         existingStudent.Address = student.Address;
@@ -117,11 +180,16 @@ public class StudentService
         existingStudent.IsActive = student.IsActive;
         existingStudent.ProgrammeId = student.ProgrammeId;
 
+        // Preserve or update the profile picture.
+        existingStudent.ProfilePicturePath = student.ProfilePicturePath;
+
         await _context.SaveChangesAsync();
     }
 
-
-    // Deactivate a student instead of permanently deleting their record
+    /// <summary>
+    /// Deactivates a student without permanently removing
+    /// their academic history.
+    /// </summary>
     public async Task DeactivateStudentAsync(int studentId)
     {
         var student = await _context.Students
@@ -137,7 +205,46 @@ public class StudentService
 
         await _context.SaveChangesAsync();
     }
-    // Get all programmes for the student form
+
+    /// <summary>
+    /// Permanently deletes a student only when they have
+    /// no academic enrolment records.
+    /// </summary>
+    public async Task DeleteStudentAsync(int studentId)
+    {
+        if (studentId <= 0)
+        {
+            throw new InvalidOperationException(
+                "A valid student ID is required.");
+        }
+
+        var student = await _context.Students
+            .FirstOrDefaultAsync(s => s.StudentId == studentId);
+
+        if (student == null)
+        {
+            throw new InvalidOperationException(
+                "Student record was not found.");
+        }
+
+        // Protect the student's academic history.
+        bool hasEnrollments = await _context.Enrollments
+            .AnyAsync(e => e.StudentId == studentId);
+
+        if (hasEnrollments)
+        {
+            throw new InvalidOperationException(
+                "This student has academic records and cannot be permanently deleted. Please deactivate the student instead.");
+        }
+
+        _context.Students.Remove(student);
+
+        await _context.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Retrieves all available programmes for the student form.
+    /// </summary>
     public async Task<List<Programme>> GetAllProgrammesAsync()
     {
         return await _context.Programmes

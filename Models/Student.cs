@@ -32,6 +32,10 @@ public class Student
 
     public bool IsActive { get; set; } = true;
 
+    // Stores the profile picture as Base64 image data
+    [MaxLength(2000000)]
+    public string? ProfilePicturePath { get; set; }
+
     public int ProgrammeId { get; set; }
 
     public Programme? Programme { get; set; }

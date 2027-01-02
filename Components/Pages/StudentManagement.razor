@@ -1,35 +1,63 @@
 ﻿@page "/students"
+
 @using Microsoft.AspNetCore.Authorization
-@attribute [Authorize]
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.JSInterop
 @using StudentGradeManagement.Models
 @using StudentGradeManagement.Services
-@using Microsoft.AspNetCore.Components.Forms
+@using System.IO
+
+@attribute [Authorize]
 
 @inject StudentService StudentService
 @inject ProgrammeService ProgrammeService
+@inject IJSRuntime JS
 
 <PageTitle>Student Management</PageTitle>
 
 <div class="container mt-4">
 
-    <h3>Student Management</h3>
-    <p>Manage student records in the system.</p>
+    <div class="d-flex justify-content-between align-items-center flex-wrap mb-3">
+        <div>
+            <h3>Student Management</h3>
+            <p class="text-muted">Manage student records in the system.</p>
+        </div>
 
+        <button class="btn btn-primary"
+                @onclick="ShowAddFormAsync"
+                disabled="@(isSaving || isDeletingId.HasValue)">
+            + Add New Student
+        </button>
+    </div>
+
+    @* Display application feedback messages. *@
     @if (!string.IsNullOrWhiteSpace(message))
     {
-        <div class="alert alert-info" role="alert">
+        <div class="alert @(isError ? "alert-danger" : "alert-info") alert-dismissible"
+             role="alert">
             @message
+
+            <button type="button"
+                    class="btn-close"
+                    aria-label="Close"
+                    @onclick="ClearMessage">
+            </button>
         </div>
     }
 
+    @* Add and edit student form. *@
     @if (showForm)
     {
-        <div class="card mb-4">
+        <div class="card shadow-sm mb-4">
+
             <div class="card-header">
-                <h5>@(isEditing ? "Edit Student" : "Add New Student")</h5>
+                <h5 class="mb-0">
+                    @(isEditing ? "Edit Student" : "Add New Student")
+                </h5>
             </div>
 
             <div class="card-body">
+
                 <EditForm Model="studentForm"
                           OnValidSubmit="SaveStudentAsync">
 
@@ -40,52 +68,68 @@
 
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Student Number</label>
+
                             <InputText class="form-control"
                                        @bind-Value="studentForm.StudentNumber"
-                                       placeholder="Enter student number" />
+                                       placeholder="Enter student number"
+                                       disabled="@isSaving" />
+
                             <ValidationMessage For="@(() => studentForm.StudentNumber)" />
                         </div>
 
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Full Name</label>
+
                             <InputText class="form-control"
                                        @bind-Value="studentForm.FullName"
-                                       placeholder="Enter full name" />
+                                       placeholder="Enter full name"
+                                       disabled="@isSaving" />
+
                             <ValidationMessage For="@(() => studentForm.FullName)" />
                         </div>
 
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Email</label>
+
                             <InputText class="form-control"
                                        @bind-Value="studentForm.Email"
-                                       placeholder="Enter email address" />
+                                       placeholder="Enter email address"
+                                       disabled="@isSaving" />
+
                             <ValidationMessage For="@(() => studentForm.Email)" />
                         </div>
 
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Phone</label>
+
                             <InputText class="form-control"
                                        @bind-Value="studentForm.Phone"
-                                       placeholder="Enter phone number" />
+                                       placeholder="Enter phone number"
+                                       disabled="@isSaving" />
                         </div>
 
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Date of Birth</label>
+
                             <InputDate class="form-control"
-                                       @bind-Value="studentForm.DateOfBirth" />
+                                       @bind-Value="studentForm.DateOfBirth"
+                                       disabled="@isSaving" />
                         </div>
 
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Admission Date</label>
+
                             <InputDate class="form-control"
-                                       @bind-Value="studentForm.AdmissionDate" />
+                                       @bind-Value="studentForm.AdmissionDate"
+                                       disabled="@isSaving" />
                         </div>
 
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Programme</label>
 
                             <InputSelect class="form-select"
-                                         @bind-Value="studentForm.ProgrammeId">
+                                         @bind-Value="studentForm.ProgrammeId"
+                                         disabled="@isSaving">
 
                                 <option value="0">-- Select Programme --</option>
 
@@ -98,6 +142,8 @@
 
                             </InputSelect>
 
+                            <ValidationMessage For="@(() => studentForm.ProgrammeId)" />
+
                             @if (programmes.Count == 0)
                             {
                                 <small class="text-danger">
@@ -108,56 +154,109 @@
 
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Address</label>
+
                             <InputText class="form-control"
                                        @bind-Value="studentForm.Address"
-                                       placeholder="Enter address" />
+                                       placeholder="Enter address"
+                                       disabled="@isSaving" />
                         </div>
 
                         <div class="col-md-6 mb-3">
                             <div class="form-check mt-4">
+
                                 <InputCheckbox class="form-check-input"
-                                               @bind-Value="studentForm.IsActive" />
+                                               @bind-Value="studentForm.IsActive"
+                                               disabled="@isSaving" />
 
                                 <label class="form-check-label">
                                     Active Student
                                 </label>
+
                             </div>
+                        </div>
+
+                        @* Student profile picture upload and preview. *@
+                        <div class="col-12 mb-3">
+
+                            <label class="form-label">
+                                Student Profile Picture
+                            </label>
+
+                            <div class="mb-3">
+
+                                @if (!string.IsNullOrWhiteSpace(studentForm.ProfilePicturePath))
+                                {
+                                    <img src="@studentForm.ProfilePicturePath"
+                                         alt="Student Profile Picture"
+                                         style="width:120px;height:120px;object-fit:cover;border-radius:50%;border:2px solid #ddd;" />
+                                }
+                                else
+                                {
+                                    <div class="rounded-circle bg-light border d-flex align-items-center justify-content-center"
+                                         style="width:120px;height:120px;">
+                                        <span class="text-muted">No Image</span>
+                                    </div>
+                                }
+
+                            </div>
+
+                            <InputFile OnChange="HandleProfilePictureSelected"
+                                       accept="image/jpeg,image/png,image/gif,image/webp"
+                                       class="form-control"
+                                       disabled="@isSaving" />
+
+                            <small class="text-muted">
+                                Accepted formats: JPG, PNG, GIF and WebP.
+                                Maximum size: 1.4 MB.
+                            </small>
+
+                            @if (!string.IsNullOrWhiteSpace(studentForm.ProfilePicturePath))
+                            {
+                                <div class="mt-2">
+
+                                    <button type="button"
+                                            class="btn btn-outline-danger btn-sm"
+                                            @onclick="RemoveProfilePicture"
+                                            disabled="@isSaving">
+                                        Remove Picture
+                                    </button>
+
+                                </div>
+                            }
+
                         </div>
 
                     </div>
 
-                    <button type="submit"
-                            class="btn btn-success"
-                            disabled="@isSaving">
+                    <div class="mt-3">
 
-                        @(isSaving
-                            ? "Saving..."
-                            : isEditing ? "Update Student" : "Save Student")
+                        <button type="submit"
+                                class="btn btn-success"
+                                disabled="@isSaving">
 
-                    </button>
+                            @(isSaving
+                                ? "Saving..."
+                                : isEditing ? "Update Student" : "Save Student")
 
-                    <button type="button"
-                            class="btn btn-secondary ms-2"
-                            @onclick="CancelForm"
-                            disabled="@isSaving">
-                        Cancel
-                    </button>
+                        </button>
+
+                        <button type="button"
+                                class="btn btn-secondary ms-2"
+                                @onclick="CancelForm"
+                                disabled="@isSaving">
+                            Cancel
+                        </button>
+
+                    </div>
 
                 </EditForm>
+
             </div>
         </div>
     }
 
-    <div class="mb-3">
-        <button class="btn btn-primary"
-                @onclick="ShowAddFormAsync"
-                disabled="@isSaving">
-            <span class="me-1">+</span> Add New Student
-        </button>
-    </div>
-
-    <!-- Search Students -->
-    <div class="card mb-3">
+    @* Student search. *@
+    <div class="card mb-3 shadow-sm">
         <div class="card-body">
 
             <label class="form-label">Search Students</label>
@@ -167,30 +266,34 @@
                 <input class="form-control"
                        placeholder="Search by name, student number or email..."
                        @bind="searchTerm"
-                       @bind:event="oninput" />
+                       @bind:event="oninput"
+                       disabled="@isLoading" />
 
                 <button class="btn btn-primary"
-                        @onclick="LoadStudentsAsync">
+                        @onclick="LoadStudentsAsync"
+                        disabled="@isLoading">
                     Search
                 </button>
 
                 <button class="btn btn-secondary"
-                        @onclick="ClearSearchAsync">
+                        @onclick="ClearSearchAsync"
+                        disabled="@isLoading">
                     Clear
                 </button>
 
             </div>
+
         </div>
     </div>
 
-    <!-- Student Status Filter -->
-    <div class="card mb-3">
+    @* Filter students by active status. *@
+    <div class="card mb-3 shadow-sm">
         <div class="card-body">
 
             <label class="form-label">Filter Students by Status</label>
 
             <select class="form-select"
-                    style="max-width: 250px;"
+                    style="max-width:250px;"
                     @bind="statusFilter"
                     @bind:after="ResetPage">
 
@@ -203,14 +306,19 @@
         </div>
     </div>
 
-    <!-- Student List -->
-    <div class="card p-3">
+    @* Student records table. *@
+    <div class="card shadow-sm p-3">
 
-        <h5>Student List</h5>
+        <h5 class="mb-3">Student List</h5>
 
         @if (isLoading)
         {
-            <p>Loading students...</p>
+            <div class="text-center p-4">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <p class="mt-2">Loading students...</p>
+            </div>
         }
         else if (!FilteredStudents.Any())
         {
@@ -220,16 +328,17 @@
         }
         else
         {
-            <!-- Pagination page size -->
+            @* Pagination settings and record count. *@
             <div class="row align-items-center mb-3">
 
                 <div class="col-md-6 mb-2">
+
                     <label class="form-label me-2">
                         Students per page:
                     </label>
 
                     <select class="form-select d-inline-block"
-                            style="width: auto;"
+                            style="width:auto;"
                             value="@pageSize"
                             @onchange="ChangePageSize">
 
@@ -238,38 +347,59 @@
                         <option value="20">20</option>
 
                     </select>
+
                 </div>
 
                 <div class="col-md-6 text-md-end mb-2">
+
                     <span class="text-muted">
                         Showing @ShowingFrom to @ShowingTo
                         of @FilteredStudents.Count() students
                     </span>
+
                 </div>
 
             </div>
 
             <div class="table-responsive">
 
-                <table class="table table-bordered table-striped">
+                <table class="table table-bordered table-striped table-hover align-middle">
 
                     <thead class="table-dark">
+
                         <tr>
+                            <th>Picture</th>
                             <th>Student Number</th>
                             <th>Full Name</th>
                             <th>Email</th>
                             <th>Phone</th>
                             <th>Programme</th>
                             <th>Status</th>
-                            <th>Actions</th>
+                            <th style="min-width:210px;">Actions</th>
                         </tr>
+
                     </thead>
 
                     <tbody>
 
                         @foreach (var student in PagedStudents)
                         {
-                            <tr>
+                            <tr @key="student.StudentId">
+
+                                <td class="text-center">
+
+                                    @if (!string.IsNullOrWhiteSpace(student.ProfilePicturePath))
+                                    {
+                                        <img src="@student.ProfilePicturePath"
+                                             alt="@student.FullName"
+                                             style="width:55px;height:55px;object-fit:cover;border-radius:50%;" />
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">No Image</span>
+                                    }
+
+                                </td>
 
                                 <td>@student.StudentNumber</td>
                                 <td>@student.FullName</td>
@@ -281,6 +411,7 @@
                                 </td>
 
                                 <td>
+
                                     @if (student.IsActive)
                                     {
                                         <span class="badge bg-success">
@@ -293,22 +424,40 @@
                                             Inactive
                                         </span>
                                     }
+
                                 </td>
 
+                                @* Edit, deactivate and delete actions. *@
                                 <td>
 
-                                    <button class="btn btn-warning btn-sm"
-                                            @onclick="() => EditStudent(student)">
-                                        Edit
-                                    </button>
+                                    <div class="d-flex flex-wrap gap-1">
 
-                                    @if (student.IsActive)
-                                    {
-                                        <button class="btn btn-danger btn-sm ms-1"
-                                                @onclick="() => DeactivateStudentAsync(student.StudentId)">
-                                            Deactivate
+                                        <button class="btn btn-warning btn-sm"
+                                                @onclick="() => EditStudent(student)"
+                                                disabled="@(isDeletingId.HasValue || isSaving)">
+                                            Edit
                                         </button>
-                                    }
+
+                                        @if (student.IsActive)
+                                        {
+                                            <button class="btn btn-secondary btn-sm"
+                                                    @onclick="() => DeactivateStudentAsync(student.StudentId)"
+                                                    disabled="@(isDeletingId.HasValue || isSaving)">
+                                                Deactivate
+                                            </button>
+                                        }
+
+                                        <button class="btn btn-danger btn-sm"
+                                                @onclick="() => DeleteStudentAsync(student.StudentId, student.FullName)"
+                                                disabled="@(isDeletingId.HasValue || isSaving)">
+
+                                            @(isDeletingId == student.StudentId
+                                                ? "Deleting..."
+                                                : "Delete")
+
+                                        </button>
+
+                                    </div>
 
                                 </td>
 
@@ -321,7 +470,7 @@
 
             </div>
 
-            <!-- Pagination Controls -->
+            @* Pagination controls. *@
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
 
                 <div>
@@ -335,11 +484,13 @@
                     <ul class="pagination mb-0">
 
                         <li class="page-item @(currentPage == 1 ? "disabled" : "")">
+
                             <button class="page-link"
                                     disabled="@(currentPage == 1)"
                                     @onclick="PreviousPage">
                                 Previous
                             </button>
+
                         </li>
 
                         @for (int page = 1; page <= TotalPages; page++)
@@ -347,19 +498,23 @@
                             int pageNumber = page;
 
                             <li class="page-item @(currentPage == pageNumber ? "active" : "")">
+
                                 <button class="page-link"
                                         @onclick="() => GoToPage(pageNumber)">
                                     @pageNumber
                                 </button>
+
                             </li>
                         }
 
                         <li class="page-item @(currentPage == TotalPages ? "disabled" : "")">
+
                             <button class="page-link"
                                     disabled="@(currentPage == TotalPages)"
                                     @onclick="NextPage">
                                 Next
                             </button>
+
                         </li>
 
                     </ul>
@@ -375,6 +530,19 @@
 
 @code {
 
+    // Maximum allowed profile picture upload size: 1.4 MB.
+    private const long MaxImageSize = 1_400_000;
+
+    // Supported image MIME types.
+    private static readonly HashSet<string> AllowedImageTypes =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            "image/jpeg",
+            "image/png",
+            "image/gif",
+            "image/webp"
+        };
+
     private List<Student> students = new();
     private List<Programme> programmes = new();
 
@@ -384,42 +552,48 @@
     private bool isEditing;
     private bool isLoading;
     private bool isSaving;
+    private bool isError;
+
+    // Tracks the student currently being deleted.
+    private int? isDeletingId;
 
     private string searchTerm = string.Empty;
     private string message = string.Empty;
 
-    // Student status filter
+    // Student status filter.
     private string statusFilter = "All";
 
-    // Pagination properties
+    // Pagination settings.
     private int currentPage = 1;
     private int pageSize = 5;
 
-    // Filter students by active or inactive status
+    // Apply the selected status filter.
     private IEnumerable<Student> FilteredStudents =>
-        statusFilter == "Active"
-            ? students.Where(s => s.IsActive)
-            : statusFilter == "Inactive"
-                ? students.Where(s => !s.IsActive)
-                : students;
+        statusFilter switch
+        {
+            "Active" => students.Where(s => s.IsActive),
+            "Inactive" => students.Where(s => !s.IsActive),
+            _ => students
+        };
 
-    // Calculate total pages
+    // Calculate total number of pages.
     private int TotalPages =>
         Math.Max(1, (int)Math.Ceiling(
             FilteredStudents.Count() / (double)pageSize));
 
-    // Get students for the current page
+    // Return records belonging to the current page.
     private IEnumerable<Student> PagedStudents =>
         FilteredStudents
             .Skip((currentPage - 1) * pageSize)
             .Take(pageSize);
 
-    // First and last displayed student numbers
+    // Calculate the first displayed record number.
     private int ShowingFrom =>
         FilteredStudents.Any()
             ? (currentPage - 1) * pageSize + 1
             : 0;
 
+    // Calculate the last displayed record number.
     private int ShowingTo =>
         Math.Min(currentPage * pageSize, FilteredStudents.Count());
 
@@ -429,17 +603,38 @@
         await LoadStudentsAsync();
     }
 
-    // Load all programmes
-    private async Task LoadProgrammesAsync()
+    // Display an informational message.
+    private void ShowMessage(string text, bool error = false)
     {
-        programmes = await ProgrammeService.GetAllProgrammesAsync();
+        message = text;
+        isError = error;
     }
 
-    // Load students and search results
+    // Clear the current feedback message.
+    private void ClearMessage()
+    {
+        message = string.Empty;
+        isError = false;
+    }
+
+    // Load all available programmes.
+    private async Task LoadProgrammesAsync()
+    {
+        try
+        {
+            programmes = await ProgrammeService.GetAllProgrammesAsync();
+        }
+        catch (Exception ex)
+        {
+            ShowMessage($"Unable to load programmes: {ex.Message}", true);
+        }
+    }
+
+    // Load students or search results.
     private async Task LoadStudentsAsync()
     {
         isLoading = true;
-        message = string.Empty;
+        ClearMessage();
 
         try
         {
@@ -451,7 +646,7 @@
         }
         catch (Exception ex)
         {
-            message = $"Unable to load students: {ex.Message}";
+            ShowMessage($"Unable to load students: {ex.Message}", true);
         }
         finally
         {
@@ -459,24 +654,24 @@
         }
     }
 
-    // Reset pagination after changing filter
+    // Reset pagination when filters change.
     private void ResetPage()
     {
         currentPage = 1;
     }
 
-    // Change the number of students displayed per page
+    // Change the number of records displayed per page.
     private void ChangePageSize(ChangeEventArgs e)
     {
-        if (int.TryParse(e.Value?.ToString(), out int newSize)
-            && (newSize == 5 || newSize == 10 || newSize == 20))
+        if (int.TryParse(e.Value?.ToString(), out int newSize) &&
+            (newSize == 5 || newSize == 10 || newSize == 20))
         {
             pageSize = newSize;
             currentPage = 1;
         }
     }
 
-    // Go to previous page
+    // Navigate to the previous page.
     private void PreviousPage()
     {
         if (currentPage > 1)
@@ -485,7 +680,7 @@
         }
     }
 
-    // Go to next page
+    // Navigate to the next page.
     private void NextPage()
     {
         if (currentPage < TotalPages)
@@ -494,7 +689,7 @@
         }
     }
 
-    // Go to a selected page
+    // Navigate to a selected page.
     private void GoToPage(int page)
     {
         if (page >= 1 && page <= TotalPages)
@@ -503,36 +698,30 @@
         }
     }
 
-    // Open the add student form
+    // Open the new student form.
     private async Task ShowAddFormAsync()
     {
-        message = string.Empty;
+        ClearMessage();
 
-        try
+        await LoadProgrammesAsync();
+
+        if (programmes.Count == 0)
         {
-            await LoadProgrammesAsync();
-
-            studentForm = new Student
-            {
-                AdmissionDate = DateTime.Today,
-                IsActive = true
-            };
-
-            isEditing = false;
-            showForm = true;
-
-            if (programmes.Count == 0)
-            {
-                message = "No programmes found. Please add a programme first.";
-            }
+            ShowMessage("No programmes found. Please add a programme first.", true);
+            return;
         }
-        catch (Exception ex)
+
+        studentForm = new Student
         {
-            message = $"Unable to load programmes: {ex.Message}";
-        }
+            AdmissionDate = DateTime.Today,
+            IsActive = true
+        };
+
+        isEditing = false;
+        showForm = true;
     }
 
-    // Open the edit student form
+    // Open the form with the selected student's information.
     private void EditStudent(Student student)
     {
         studentForm = new Student
@@ -546,37 +735,103 @@
             Address = student.Address,
             AdmissionDate = student.AdmissionDate,
             IsActive = student.IsActive,
-            ProgrammeId = student.ProgrammeId
+            ProgrammeId = student.ProgrammeId,
+
+            // Retain the existing profile picture.
+            ProfilePicturePath = student.ProfilePicturePath
         };
 
         isEditing = true;
         showForm = true;
-        message = string.Empty;
+
+        ClearMessage();
     }
 
-    // Save or update a student
+    // Validate and process a selected profile picture.
+    private async Task HandleProfilePictureSelected(InputFileChangeEventArgs e)
+    {
+        ClearMessage();
+
+        var file = e.File;
+
+        if (!AllowedImageTypes.Contains(file.ContentType))
+        {
+            ShowMessage(
+                "Please select a valid JPG, PNG, GIF or WebP image.",
+                true);
+            return;
+        }
+
+        if (file.Size <= 0 || file.Size > MaxImageSize)
+        {
+            ShowMessage(
+                "Image is too large or empty. Maximum allowed size is 1.4 MB.",
+                true);
+            return;
+        }
+
+        try
+        {
+            using var memoryStream = new MemoryStream();
+
+            await using var fileStream =
+                file.OpenReadStream(MaxImageSize);
+
+            await fileStream.CopyToAsync(memoryStream);
+
+            string base64Image =
+                Convert.ToBase64String(memoryStream.ToArray());
+
+            studentForm.ProfilePicturePath =
+                $"data:{file.ContentType};base64,{base64Image}";
+
+            ShowMessage("Profile picture selected successfully.");
+        }
+        catch (Exception ex)
+        {
+            ShowMessage($"Unable to upload image: {ex.Message}", true);
+        }
+    }
+
+    // Remove the profile picture from the form.
+    private void RemoveProfilePicture()
+    {
+        studentForm.ProfilePicturePath = null;
+
+        ShowMessage(
+            "Profile picture removed. Save the student to apply the change.");
+    }
+
+    // Save a new student or update an existing record.
     private async Task SaveStudentAsync()
     {
+        if (isSaving || isDeletingId.HasValue)
+        {
+            return;
+        }
+
         if (studentForm.ProgrammeId <= 0)
         {
-            message = "Please select a programme.";
+            ShowMessage("Please select a programme.", true);
             return;
         }
 
         isSaving = true;
-        message = string.Empty;
+        ClearMessage();
 
         try
         {
             if (isEditing)
             {
                 await StudentService.UpdateStudentAsync(studentForm);
-                message = "Student updated successfully.";
+
+                ShowMessage("Student updated successfully.");
             }
             else
             {
                 await StudentService.AddStudentAsync(studentForm);
-                message = "Student added successfully.";
+
+                ShowMessage("Student added successfully.");
             }
 
             showForm = false;
@@ -585,7 +840,7 @@
         }
         catch (Exception ex)
         {
-            message = $"Unable to save student: {ex.Message}";
+            ShowMessage($"Unable to save student: {ex.Message}", true);
         }
         finally
         {
@@ -593,37 +848,100 @@
         }
     }
 
-    // Deactivate a student
+    // Deactivate a student without deleting academic history.
     private async Task DeactivateStudentAsync(int studentId)
     {
-        message = string.Empty;
+        if (isSaving || isDeletingId.HasValue)
+        {
+            return;
+        }
 
         try
         {
+            ClearMessage();
+
+            bool confirmed = await JS.InvokeAsync<bool>(
+                "confirm",
+                "Are you sure you want to deactivate this student?");
+
+            if (!confirmed)
+            {
+                return;
+            }
+
             await StudentService.DeactivateStudentAsync(studentId);
 
-            message = "Student deactivated successfully.";
+            ShowMessage("Student deactivated successfully.");
 
             await LoadStudentsAsync();
         }
         catch (Exception ex)
         {
-            message = $"Unable to deactivate student: {ex.Message}";
+            ShowMessage($"Unable to deactivate student: {ex.Message}", true);
         }
     }
 
-    // Clear search
+    // Permanently delete a student after confirmation.
+    private async Task DeleteStudentAsync(int studentId, string studentName)
+    {
+        if (isDeletingId.HasValue || isSaving)
+        {
+            return;
+        }
+
+        try
+        {
+            ClearMessage();
+
+            // Ask the user before permanently deleting a record.
+            bool confirmed = await JS.InvokeAsync<bool>(
+                "confirm",
+                $"Are you sure you want to permanently delete {studentName}?\n\nThis action cannot be undone.");
+
+            if (!confirmed)
+            {
+                return;
+            }
+
+            isDeletingId = studentId;
+
+            // The service checks academic enrolments before deletion.
+            await StudentService.DeleteStudentAsync(studentId);
+
+            ShowMessage(
+                $"Student {studentName} was permanently deleted.");
+
+            await LoadStudentsAsync();
+        }
+        catch (InvalidOperationException ex)
+        {
+            // Display the academic-history protection message.
+            ShowMessage(ex.Message, true);
+        }
+        catch (Exception ex)
+        {
+            ShowMessage($"Unable to delete student: {ex.Message}", true);
+        }
+        finally
+        {
+            isDeletingId = null;
+        }
+    }
+
+    // Clear the search field and reload all student records.
     private async Task ClearSearchAsync()
     {
         searchTerm = string.Empty;
+
         await LoadStudentsAsync();
     }
 
-    // Cancel the form
+    // Close the form without saving changes.
     private void CancelForm()
     {
         showForm = false;
         studentForm = new Student();
-        message = string.Empty;
+
+        ClearMessage();
     }
 }

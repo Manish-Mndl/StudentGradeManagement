@@ -19,39 +19,65 @@ namespace StudentGradeManagement
             // Create the database and tables if they do not exist.
             dbContext.Database.EnsureCreated();
 
-            // Safely add PinHash to an existing ApplicationUsers table.
+            // Safely update existing SQLite columns.
             var connection = dbContext.Database.GetDbConnection();
             connection.Open();
 
             try
             {
-                using var command = connection.CreateCommand();
-
-                command.CommandText =
-                    "PRAGMA table_info('ApplicationUsers');";
-
                 bool pinColumnExists = false;
+                bool profilePictureColumnExists = false;
 
-                using (var reader = command.ExecuteReader())
+                using (var command = connection.CreateCommand())
                 {
+                    command.CommandText =
+                        "PRAGMA table_info('ApplicationUsers');";
+
+                    using var reader = command.ExecuteReader();
+
                     while (reader.Read())
                     {
                         if (reader.GetString(1) == "PinHash")
                         {
                             pinColumnExists = true;
-                            break;
+                        }
+                    }
+                }
+
+                using (var command = connection.CreateCommand())
+                {
+                    command.CommandText =
+                        "PRAGMA table_info('Students');";
+
+                    using var reader = command.ExecuteReader();
+
+                    while (reader.Read())
+                    {
+                        if (reader.GetString(1) == "ProfilePicturePath")
+                        {
+                            profilePictureColumnExists = true;
                         }
                     }
                 }
 
                 if (!pinColumnExists)
                 {
-                    using var alterCommand = connection.CreateCommand();
+                    using var command = connection.CreateCommand();
 
-                    alterCommand.CommandText =
+                    command.CommandText =
                         "ALTER TABLE ApplicationUsers ADD COLUMN PinHash TEXT NULL;";
 
-                    alterCommand.ExecuteNonQuery();
+                    command.ExecuteNonQuery();
+                }
+
+                if (!profilePictureColumnExists)
+                {
+                    using var command = connection.CreateCommand();
+
+                    command.CommandText =
+                        "ALTER TABLE Students ADD COLUMN ProfilePicturePath TEXT NULL;";
+
+                    command.ExecuteNonQuery();
                 }
             }
             finally
