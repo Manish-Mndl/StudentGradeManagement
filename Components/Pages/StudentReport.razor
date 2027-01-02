@@ -1,0 +1,370 @@
+﻿@page "/student-report"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using Microsoft.EntityFrameworkCore
+@using StudentGradeManagement.Data
+@using StudentGradeManagement.Models
+@using StudentGradeManagement.Services
+@inject ApplicationDbContext DbContext
+@inject ReportsService ReportsService
+@inject PdfReportService PdfReportService
+@inject IJSRuntime JS
+
+<PageTitle>Student Reports</PageTitle>
+
+<div class="container-fluid py-3">
+    <h3 class="mb-2">
+        <i class="bi bi-file-earmark-pdf me-2"></i>
+        Academic Reports
+    </h3>
+    <p class="text-muted">
+        Generate and export student, subject, semester and class performance reports.
+    </p>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-danger">@errorMessage</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(successMessage))
+    {
+        <div class="alert alert-success">@successMessage</div>
+    }
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header">
+            <strong>Generate Report</strong>
+        </div>
+
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label">Report Type</label>
+                    <select class="form-select" @bind="reportType">
+                        <option value="Student">Individual Student</option>
+                        <option value="Subject">Subject Performance</option>
+                        <option value="Semester">Semester Academic</option>
+                        <option value="Class">Whole Class</option>
+                    </select>
+                </div>
+
+                @if (reportType == "Student")
+                {
+                    <div class="col-md-4">
+                        <label class="form-label">Select Student</label>
+                        <select class="form-select" @bind="selectedStudentId">
+                            <option value="0">-- Select Student --</option>
+                            @foreach (var student in students)
+                            {
+                                <option value="@student.StudentId">
+                                    @student.StudentNumber - @student.FullName
+                                </option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label">Semester (Optional)</label>
+                        <select class="form-select" @bind="selectedSemesterId">
+                            <option value="0">All Semesters</option>
+                            @foreach (var semester in semesters)
+                            {
+                                <option value="@semester.SemesterId">
+                                    @semester.SemesterName - @semester.AcademicYear
+                                </option>
+                            }
+                        </select>
+                    </div>
+                }
+                else if (reportType == "Subject")
+                {
+                    <div class="col-md-4">
+                        <label class="form-label">Select Subject</label>
+                        <select class="form-select" @bind="selectedSubjectId">
+                            <option value="0">-- Select Subject --</option>
+                            @foreach (var subject in subjects)
+                            {
+                                <option value="@subject.SubjectId">
+                                    @subject.SubjectCode - @subject.SubjectName
+                                </option>
+                            }
+                        </select>
+                    </div>
+                }
+                else if (reportType == "Semester")
+                {
+                    <div class="col-md-4">
+                        <label class="form-label">Select Semester</label>
+                        <select class="form-select" @bind="selectedSemesterId">
+                            <option value="0">-- Select Semester --</option>
+                            @foreach (var semester in semesters)
+                            {
+                                <option value="@semester.SemesterId">
+                                    @semester.SemesterName - @semester.AcademicYear
+                                </option>
+                            }
+                        </select>
+                    </div>
+                }
+            </div>
+
+            <div class="mt-4">
+                <button class="btn btn-primary"
+                        @onclick="GenerateReport"
+                        disabled="@isLoading">
+                    @if (isLoading)
+                    {
+                        <span class="spinner-border spinner-border-sm me-2"></span>
+                        <span>Generating...</span>
+                    }
+                    else
+                    {
+                        <i class="bi bi-file-earmark-bar-graph me-2"></i>
+                        <span>Generate Report</span>
+                    }
+                </button>
+
+                <button class="btn btn-success ms-2"
+                        @onclick="ExportPdf"
+                        disabled="@(currentReport == null || isLoading)">
+                    <i class="bi bi-file-earmark-pdf me-2"></i>
+                    Export PDF
+                </button>
+            </div>
+        </div>
+    </div>
+
+    @if (currentReport != null)
+    {
+        <div class="card shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <strong>@currentReport.Title</strong>
+                    <div class="small text-muted">@currentReport.Subtitle</div>
+                </div>
+                <span class="badge bg-secondary">
+                    @currentReport.GeneratedAt.ToString("dd MMM yyyy HH:mm")
+                </span>
+            </div>
+
+            <div class="card-body">
+                <div class="row g-3 mb-4">
+                    <div class="col-md-2">
+                        <div class="border rounded p-3">
+                            <div class="text-muted small">Students</div>
+                            <h4>@currentReport.TotalStudents</h4>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="border rounded p-3">
+                            <div class="text-muted small">Completed</div>
+                            <h4>@currentReport.CompletedSubjects</h4>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="border rounded p-3">
+                            <div class="text-muted small">Pending</div>
+                            <h4>@currentReport.PendingSubjects</h4>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="border rounded p-3">
+                            <div class="text-muted small">Average</div>
+                            <h4>@currentReport.ClassAverage.ToString("F2")%</h4>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="border rounded p-3">
+                            <div class="text-muted small">Pass</div>
+                            <h4 class="text-success">@currentReport.PassCount</h4>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="border rounded p-3">
+                            <div class="text-muted small">Fail</div>
+                            <h4 class="text-danger">@currentReport.FailCount</h4>
+                        </div>
+                    </div>
+                </div>
+
+                @if (currentReport.GpaSummary != null)
+                {
+                    <div class="alert alert-info">
+                        **GPA:** @currentReport.GpaSummary.GPA.ToString("F2")
+                        &nbsp; | &nbsp;
+                        **CGPA:** @currentReport.GpaSummary.CGPA.ToString("F2")
+                        &nbsp; | &nbsp;
+                        **Credits:** @currentReport.GpaSummary.TotalCredits
+                    </div>
+                }
+
+                <h5 class="mb-3">Academic Results</h5>
+
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover align-middle">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>Student ID</th>
+                                <th>Student Name</th>
+                                <th>Subject</th>
+                                <th>Semester</th>
+                                <th>Percentage</th>
+                                <th>Grade</th>
+                                <th>Grade Point</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var result in currentReport.Results)
+                            {
+                                <tr>
+                                    <td>@result.StudentNumber</td>
+                                    <td>@result.StudentName</td>
+                                    <td>@result.SubjectCode - @result.SubjectName</td>
+                                    <td>@result.SemesterName (@result.AcademicYear)</td>
+                                    <td>
+                                        @(result.IsComplete
+                                            ? $"{result.FinalPercentage:F2}%"
+                                            : "Pending")
+                                    </td>
+                                    <td>@result.Grade</td>
+                                    <td>@result.GradePoint.ToString("F2")</td>
+                                    <td>
+                                        @if (result.IsComplete)
+                                        {
+                                            <span class="badge bg-success">Completed</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-warning text-dark">Pending</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                @if (currentReport.Results.Count == 0)
+                {
+                    <div class="alert alert-warning">
+                        No academic results were found for this report.
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private List<Student> students = new();
+    private List<Subject> subjects = new();
+    private List<Semester> semesters = new();
+
+    private string reportType = "Student";
+
+    private int selectedStudentId;
+    private int selectedSubjectId;
+    private int selectedSemesterId;
+
+    private AcademicReport? currentReport;
+
+    private bool isLoading;
+    private string errorMessage = string.Empty;
+    private string successMessage = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            students = await DbContext.Students
+                .AsNoTracking()
+                .OrderBy(s => s.FullName)
+                .ToListAsync();
+
+            subjects = await DbContext.Subjects
+                .AsNoTracking()
+                .OrderBy(s => s.SubjectName)
+                .ToListAsync();
+
+            semesters = await DbContext.Semesters
+                .AsNoTracking()
+                .OrderByDescending(s => s.StartDate)
+                .ToListAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Unable to load report information: " + ex.Message;
+        }
+    }
+
+    private async Task GenerateReport()
+    {
+        errorMessage = string.Empty;
+        successMessage = string.Empty;
+        currentReport = null;
+        isLoading = true;
+
+        try
+        {
+            currentReport = reportType switch
+            {
+                "Student" when selectedStudentId > 0 =>
+                    await ReportsService.GetStudentReportAsync(
+                        selectedStudentId,
+                        selectedSemesterId > 0 ? selectedSemesterId : null),
+
+                "Subject" when selectedSubjectId > 0 =>
+                    await ReportsService.GetSubjectReportAsync(selectedSubjectId),
+
+                "Semester" when selectedSemesterId > 0 =>
+                    await ReportsService.GetSemesterReportAsync(selectedSemesterId),
+
+                "Class" =>
+                    await ReportsService.GetClassReportAsync(),
+
+                _ => throw new InvalidOperationException(
+                    "Please select the required report information.")
+            };
+
+            successMessage = "Report generated successfully.";
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Report generation failed: " + ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task ExportPdf()
+    {
+        if (currentReport == null)
+            return;
+
+        errorMessage = string.Empty;
+        successMessage = string.Empty;
+
+        try
+        {
+            var pdfBytes = PdfReportService.GeneratePdf(currentReport);
+
+            var fileName =
+                $"AcademicReport_{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
+
+            var base64 = Convert.ToBase64String(pdfBytes);
+
+            await JS.InvokeVoidAsync(
+                "downloadPdf",
+                fileName,
+                base64);
+
+            successMessage = "PDF export started successfully.";
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "PDF export failed: " + ex.Message;
+        }
+    }
+}
